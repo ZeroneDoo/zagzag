@@ -1,0 +1,3456 @@
+"use client"
+
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  LayoutDashboard,
+  Users,
+  ClipboardList,
+  Stethoscope,
+  Pill,
+  FlaskConical,
+  CreditCard,
+  ShieldCheck,
+  FileClock,
+  Building2,
+  Link2,
+  Settings,
+  Search,
+  Bell,
+  Mail,
+  Sun,
+  Moon,
+  ChevronRight,
+  ChevronDown,
+  ArrowUpRight,
+  Download,
+  FileText,
+  Plus,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  QrCode,
+  Lock,
+  AlertTriangle,
+  Activity,
+  Menu,
+  X,
+  LogOut,
+  UserCheck,
+  RefreshCw,
+  FilePlus2,
+  Sparkles,
+  Check,
+  Eye,
+  Trash2,
+  Calendar,
+  Hash,
+  ShieldAlert,
+  Database,
+  Printer,
+  Send
+} from 'lucide-react';
+
+// ============================================================================
+// KONFIGURASI ROLE & RBAC (SESUAI PRD BAB 3 & 12)
+// ============================================================================
+const ROLES_CONFIG = {
+  DOCTOR: {
+    id: 'DOCTOR',
+    label: 'Dokter',
+    userName: 'dr. Robert Wijaya',
+    shortName: 'dr. Robert',
+    subtitle: 'Dokter Spesialis / Owner',
+    avatarInitials: 'RW',
+    avatarColor: 'bg-blue-600',
+    allowedMenus: [
+      'dashboard',
+      'patients',
+      'clinical',
+      'digital-trust',
+      'master-data',
+      'settings'
+    ]
+  },
+  ADMIN: {
+    id: 'ADMIN',
+    label: 'Hospital Admin',
+    userName: 'Sullivan Pratama',
+    shortName: 'Sullivan',
+    subtitle: 'Hospital Administrator',
+    avatarInitials: 'SP',
+    avatarColor: 'bg-indigo-600',
+    allowedMenus: [
+      'dashboard',
+      'patients',
+      'registration',
+      'clinical',
+      'pharmacy',
+      'laboratory',
+      'billing',
+      'digital-trust',
+      'audit',
+      'master-data',
+      'satusehat',
+      'settings'
+    ]
+  },
+  REGISTRATION: {
+    id: 'REGISTRATION',
+    label: 'Pendaftaran',
+    userName: 'Nadia Kusuma',
+    shortName: 'Nadia',
+    subtitle: 'Petugas Pendaftaran',
+    avatarInitials: 'NK',
+    avatarColor: 'bg-sky-600',
+    allowedMenus: ['dashboard', 'patients', 'registration']
+  },
+  NURSE: {
+    id: 'NURSE',
+    label: 'Perawat',
+    userName: 'Ns. Dewi Lestari',
+    shortName: 'Ns. Dewi',
+    subtitle: 'Perawat Rawat Jalan',
+    avatarInitials: 'DL',
+    avatarColor: 'bg-teal-600',
+    allowedMenus: ['dashboard', 'patients', 'registration', 'clinical']
+  },
+  PHARMACY: {
+    id: 'PHARMACY',
+    label: 'Farmasi',
+    userName: 'apt. Hendra Gunawan',
+    shortName: 'apt. Hendra',
+    subtitle: 'Apoteker Penanggung Jawab',
+    avatarInitials: 'HG',
+    avatarColor: 'bg-emerald-600',
+    allowedMenus: ['dashboard', 'pharmacy']
+  },
+  LAB: {
+    id: 'LAB',
+    label: 'Lab',
+    userName: 'Rina Marlina, A.Md.AK',
+    shortName: 'Rina',
+    subtitle: 'Analis Laboratorium',
+    avatarInitials: 'RM',
+    avatarColor: 'bg-violet-600',
+    allowedMenus: ['dashboard', 'laboratory']
+  },
+  CASHIER: {
+    id: 'CASHIER',
+    label: 'Kasir',
+    userName: 'Budi Santoso',
+    shortName: 'Budi',
+    subtitle: 'Kasir & Administrasi',
+    avatarInitials: 'BS',
+    avatarColor: 'bg-amber-600',
+    allowedMenus: ['dashboard', 'billing']
+  },
+  AUDITOR: {
+    id: 'AUDITOR',
+    label: 'Auditor',
+    userName: 'Irwan Setiawan, CIA',
+    shortName: 'Irwan',
+    subtitle: 'Internal Compliance Auditor',
+    avatarInitials: 'IS',
+    avatarColor: 'bg-slate-700',
+    allowedMenus: ['dashboard', 'digital-trust', 'audit']
+  }
+};
+
+// ============================================================================
+// UTILITAS HASH SIMULASI SHA-256 (UNTUK DIGITAL TRUST)
+// ============================================================================
+function generateSimulatedSHA256(inputString) {
+  let h1 = 0xdeadbeef ^ inputString.length;
+  let h2 = 0x41c6ce57 ^ inputString.length;
+  for (let i = 0; i < inputString.length; i++) {
+    const ch = inputString.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  const base = ((h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0'));
+  return (base + base.split('').reverse().join('') + 'a94f8c21e7b30d56c4128f9a1b0e3d7c').slice(0, 64);
+}
+
+// ============================================================================
+// DATA AWAL (REALISTIS INDONESIA & SESUAI PRD SIMRS)
+// ============================================================================
+const INITIAL_PATIENTS = [
+  {
+    id: 'PAT-001',
+    mrn: 'RM-2026-00142',
+    name: 'Siti Rahmawati',
+    nik: '3276015208850004',
+    gender: 'Perempuan',
+    dob: '1985-08-12',
+    age: 41,
+    phone: '0812-8450-1122',
+    address: 'Jl. Margonda Raya No. 45, Depok',
+    emergencyContact: 'Ahmad Fauzi (Suami) - 0812-8450-1100',
+    bloodType: 'O+',
+    allergies: 'Penisilin',
+    lastVisit: '25 Nov 2026',
+    status: 'Aktif'
+  },
+  {
+    id: 'PAT-002',
+    mrn: 'RM-2026-00143',
+    name: 'Bambang Hermawan',
+    nik: '3276021403720001',
+    gender: 'Laki-laki',
+    dob: '1972-03-14',
+    age: 54,
+    phone: '0813-1902-4488',
+    address: 'Perum Pesona Khayangan Blok C2, Depok',
+    emergencyContact: 'Rini Hermawan (Istri) - 0813-1902-4400',
+    bloodType: 'A+',
+    allergies: 'Tidak ada',
+    lastVisit: '25 Nov 2026',
+    status: 'Aktif'
+  },
+  {
+    id: 'PAT-003',
+    mrn: 'RM-2026-00144',
+    name: 'Alya Putri Zahra',
+    nik: '3276056511180002',
+    gender: 'Perempuan',
+    dob: '2018-11-25',
+    age: 8,
+    phone: '0856-9120-3344',
+    address: 'Jl. Cinere Raya No. 18, Depok',
+    emergencyContact: 'Dian Pertiwi (Ibu) - 0856-9120-3344',
+    bloodType: 'B+',
+    allergies: 'Debu & Dingin',
+    lastVisit: '25 Nov 2026',
+    status: 'Aktif'
+  },
+  {
+    id: 'PAT-004',
+    mrn: 'RM-2026-00145',
+    name: 'Hendra Wijaya',
+    nik: '3174040905690007',
+    gender: 'Laki-laki',
+    dob: '1969-05-09',
+    age: 57,
+    phone: '0811-9823-7761',
+    address: 'Jl. Lenteng Agung Timur No. 12, Jakarta Selatan',
+    emergencyContact: 'Sari Wijaya (Istri) - 0811-9823-7762',
+    bloodType: 'AB+',
+    allergies: 'Aspirin',
+    lastVisit: '24 Nov 2026',
+    status: 'Aktif'
+  },
+  {
+    id: 'PAT-005',
+    mrn: 'RM-2026-00146',
+    name: 'Rina Oktaviani',
+    nik: '3276034810940003',
+    gender: 'Perempuan',
+    dob: '1994-10-08',
+    age: 32,
+    phone: '0878-7761-2209',
+    address: 'Jl. Nusantara Raya No. 88, Beji, Depok',
+    emergencyContact: 'Fajar Nugroho (Suami) - 0878-7761-2210',
+    bloodType: 'O+',
+    allergies: 'Tidak ada',
+    lastVisit: '25 Nov 2026',
+    status: 'Aktif'
+  }
+];
+
+const INITIAL_DOCTORS = [
+  {
+    id: 'DOC-01',
+    name: 'dr. Amanda Putri, Sp.JP',
+    specialty: 'Poli Jantung',
+    qualification: 'Sp.JP, FIHA • Kardiologi',
+    schedule: 'Sen - Sab | 08:00 - 14:00',
+    status: 'Tersedia',
+    patientsToday: 18,
+    initials: 'AP',
+    color: 'from-blue-500 to-indigo-600'
+  },
+  {
+    id: 'DOC-02',
+    name: 'dr. Robert Wijaya, Sp.PD',
+    specialty: 'Poli Penyakit Dalam',
+    qualification: 'Sp.PD • Penyakit Dalam',
+    schedule: 'Sen - Jum | 09:00 - 15:00',
+    status: 'Sedang Periksa',
+    patientsToday: 24,
+    initials: 'RW',
+    color: 'from-sky-500 to-blue-600'
+  },
+  {
+    id: 'DOC-03',
+    name: 'dr. Clara Santoso, Sp.A',
+    specialty: 'Poli Anak',
+    qualification: 'Sp.A • Pediatri',
+    schedule: 'Sen - Sab | 08:30 - 13:30',
+    status: 'Tersedia',
+    patientsToday: 21,
+    initials: 'CS',
+    color: 'from-emerald-500 to-teal-600'
+  },
+  {
+    id: 'DOC-04',
+    name: 'dr. Farhan Hakim',
+    specialty: 'Poli Umum',
+    qualification: 'Dokter Umum',
+    schedule: 'Sen - Min | 07:00 - 14:00',
+    status: 'Sedang Periksa',
+    patientsToday: 32,
+    initials: 'FH',
+    color: 'from-violet-500 to-purple-600'
+  },
+  {
+    id: 'DOC-05',
+    name: 'dr. Melisa Tanuwijaya, Sp.S',
+    specialty: 'Poli Saraf',
+    qualification: 'Sp.N • Neurologi',
+    schedule: 'Sel, Kam, Sab | 13:00 - 17:00',
+    status: 'Selesai',
+    patientsToday: 14,
+    initials: 'MT',
+    color: 'from-slate-500 to-slate-700'
+  }
+];
+
+const INITIAL_VISITS = [
+  {
+    id: 'VIS-2026-0891',
+    queueNo: 'A-012',
+    mrn: 'RM-2026-00142',
+    patientName: 'Siti Rahmawati',
+    patientAge: 41,
+    doctor: 'dr. Amanda Putri, Sp.JP',
+    poli: 'Poli Jantung',
+    date: '25 Nov 2026',
+    dayKey: 25,
+    time: '09:30 WIB',
+    complaint: 'Nyeri dada ringan & palpitasi',
+    diagnosis: 'I10 - Hipertensi Esensial',
+    status: 'COMPLETED',
+    trustVerified: true,
+    docVersion: 'v1.0',
+    sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+    qrToken: 'MED-QR-891A-9F2C',
+    finalizedAt: '25 Nov 2026, 10:05 WIB',
+    vitals: { bp: '145/92', hr: '88', temp: '36.6', spo2: '98', rr: '18', weight: '62', height: '160' },
+    soap: {
+      subjective: 'Pasien mengeluh berdebar-debar sejak 2 hari terakhir, disertai pegal di tengkuk. Riwayat hipertensi sejak 2023.',
+      objective: 'KU baik, compos mentis. TD 145/92 mmHg, Nadi 88x/mnt reguler, EKG sinus rhythm tanpa ST elevasi.',
+      assessment: 'I10 - Hipertensi Esensial (Primer), terkontrol sebagian.',
+      plan: 'Lanjutkan Amlodipine 1x5mg, kurangi asupan natrium, cek profil lipid lab, kontrol 2 minggu.'
+    },
+    addendums: []
+  },
+  {
+    id: 'VIS-2026-0892',
+    queueNo: 'B-004',
+    mrn: 'RM-2026-00143',
+    patientName: 'Bambang Hermawan',
+    patientAge: 54,
+    doctor: 'dr. Robert Wijaya, Sp.PD',
+    poli: 'Poli Penyakit Dalam',
+    date: '25 Nov 2026',
+    dayKey: 25,
+    time: '10:15 WIB',
+    complaint: 'Kontrol rutin gula darah & lemas',
+    diagnosis: 'E11.9 - Diabetes Melitus Tipe 2',
+    status: 'IN_SERVICE',
+    trustVerified: false,
+    docVersion: 'Draft',
+    sha256: null,
+    qrToken: null,
+    finalizedAt: null,
+    vitals: { bp: '130/84', hr: '78', temp: '36.7', spo2: '99', rr: '18', weight: '74', height: '170' },
+    soap: {
+      subjective: 'Kontrol rutin DM tipe 2. Pasien mengaku kadang merasa kesemutan ringan di ujung jari kaki pada malam hari.',
+      objective: 'GDS stik 178 mg/dL, TD 130/84 mmHg, kesadaran penuh, tidak ada luka pada ekstremitas bawah.',
+      assessment: 'E11.9 - Diabetes Melitus Tipe 2 tanpa komplikasi berat.',
+      plan: 'Metformin 500mg 2x1 sesudah makan, edukasi diet rendah indeks glikemik, order HbA1c di laboratorium.'
+    },
+    addendums: []
+  },
+  {
+    id: 'VIS-2026-0893',
+    queueNo: 'C-008',
+    mrn: 'RM-2026-00144',
+    patientName: 'Alya Putri Zahra',
+    patientAge: 8,
+    doctor: 'dr. Clara Santoso, Sp.A',
+    poli: 'Poli Anak',
+    date: '25 Nov 2026',
+    dayKey: 25,
+    time: '10:45 WIB',
+    complaint: 'Demam 3 hari & batuk berdahak',
+    diagnosis: 'J06.9 - Infeksi Saluran Napas Akut',
+    status: 'WAITING',
+    trustVerified: false,
+    docVersion: 'Draft',
+    sha256: null,
+    qrToken: null,
+    finalizedAt: null,
+    vitals: { bp: '100/65', hr: '102', temp: '38.2', spo2: '98', rr: '22', weight: '26', height: '128' },
+    soap: {
+      subjective: 'Ibu pasien melaporkan demam naik turun sejak 3 hari lalu, batuk berdahak terutama malam hari, nafsu makan sedikit menurun.',
+      objective: 'Suhu 38.2°C, faring hiperemis ringan, rhonki negatif, wheezing negatif.',
+      assessment: 'J06.9 - ISPA Akut.',
+      plan: 'Paracetamol sirup 3x1 cth bila demam, Ambroxol sirup 3x1/2 cth, perbanyak cairan hangat.'
+    },
+    addendums: []
+  },
+  {
+    id: 'VIS-2026-0894',
+    queueNo: 'U-019',
+    mrn: 'RM-2026-00146',
+    patientName: 'Rina Oktaviani',
+    patientAge: 32,
+    doctor: 'dr. Farhan Hakim',
+    poli: 'Poli Umum',
+    date: '25 Nov 2026',
+    dayKey: 25,
+    time: '11:20 WIB',
+    complaint: 'Nyeri ulu hati & mual pagi hari',
+    diagnosis: 'K29.7 - Gastritis Akut',
+    status: 'REGISTERED',
+    trustVerified: false,
+    docVersion: 'Draft',
+    sha256: null,
+    qrToken: null,
+    finalizedAt: null,
+    vitals: { bp: '118/76', hr: '80', temp: '36.5', spo2: '99', rr: '17', weight: '55', height: '158' },
+    soap: {
+      subjective: 'Nyeri ulu hati sejak kemarin sore setelah telat makan, terasa perih dan sedikit mual.',
+      objective: 'Nyeri tekan epigastrium (+), bising usus normal.',
+      assessment: 'K29.7 - Gastritis, unspecified.',
+      plan: 'Omeprazole 20mg 1x1 sebelum makan, Antasida Doen 3x1 tablet kunyah.'
+    },
+    addendums: []
+  },
+  {
+    id: 'VIS-2026-0885',
+    queueNo: 'A-009',
+    mrn: 'RM-2026-00145',
+    patientName: 'Hendra Wijaya',
+    patientAge: 57,
+    doctor: 'dr. Amanda Putri, Sp.JP',
+    poli: 'Poli Jantung',
+    date: '24 Nov 2026',
+    dayKey: 24,
+    time: '13:00 WIB',
+    complaint: 'Kontrol pasca pemasangan ring',
+    diagnosis: 'I25.1 - Penyakit Jantung Iskemik',
+    status: 'COMPLETED',
+    trustVerified: true,
+    docVersion: 'v1.0',
+    sha256: '8f434346648f6b96df89dda901c5176b10a6d83961dd3c1ac88b59b2dc327aa4',
+    qrToken: 'MED-QR-885H-4D1B',
+    finalizedAt: '24 Nov 2026, 13:42 WIB',
+    vitals: { bp: '126/80', hr: '72', temp: '36.4', spo2: '99', rr: '16', weight: '70', height: '168' },
+    soap: {
+      subjective: 'Tidak ada keluhan nyeri dada, aktivitas ringan normal.',
+      objective: 'TD 126/80 mmHg, Nadi 72x/mnt reguler, bunyi jantung I-II normal.',
+      assessment: 'I25.1 - Atherosclerotic heart disease stabil.',
+      plan: 'Lanjutkan Clopidogrel 75mg 1x1, Atorvastatin 20mg 1x1 malam.'
+    },
+    addendums: []
+  }
+];
+
+const INITIAL_PRESCRIPTIONS = [
+  {
+    id: 'RX-2026-0411',
+    visitId: 'VIS-2026-0891',
+    patientName: 'Siti Rahmawati',
+    mrn: 'RM-2026-00142',
+    doctor: 'dr. Amanda Putri, Sp.JP',
+    date: '25 Nov 2026, 10:06',
+    items: [
+      { medId: 'MED-01', name: 'Amlodipine 5mg Tab', qty: 30, dosage: '1x1 sesudah makan pagi' },
+      { medId: 'MED-04', name: 'Vitamin B Complex', qty: 15, dosage: '1x1 pagi hari' }
+    ],
+    status: 'MENUNGGU_VERIFIKASI'
+  },
+  {
+    id: 'RX-2026-0410',
+    visitId: 'VIS-2026-0885',
+    patientName: 'Hendra Wijaya',
+    mrn: 'RM-2026-00145',
+    doctor: 'dr. Amanda Putri, Sp.JP',
+    date: '24 Nov 2026, 13:45',
+    items: [
+      { medId: 'MED-02', name: 'Atorvastatin 20mg Tab', qty: 30, dosage: '1x1 malam sebelum tidur' }
+    ],
+    status: 'SELESAI_DISPENSING'
+  }
+];
+
+const INITIAL_MEDICINES = [
+  { id: 'MED-01', code: 'OBT-AML05', name: 'Amlodipine 5mg Tab', category: 'Antihipertensi', unit: 'Tablet', stock: 450, minStock: 100, price: 1500 },
+  { id: 'MED-02', code: 'OBT-ATR20', name: 'Atorvastatin 20mg Tab', category: 'Antilipid', unit: 'Tablet', stock: 280, minStock: 80, price: 3200 },
+  { id: 'MED-03', code: 'OBT-MET50', name: 'Metformin 500mg Tab', category: 'Antidiabetes', unit: 'Tablet', stock: 620, minStock: 150, price: 850 },
+  { id: 'MED-04', code: 'OBT-VITBC', name: 'Vitamin B Complex', category: 'Suplemen', unit: 'Tablet', stock: 95, minStock: 100, price: 600 },
+  { id: 'MED-05', code: 'OBT-PCTSY', name: 'Paracetamol Sirup 60ml', category: 'Analgesik', unit: 'Botol', stock: 74, minStock: 30, price: 18500 }
+];
+
+const INITIAL_LAB_ORDERS = [
+  {
+    id: 'LAB-2026-0215',
+    visitId: 'VIS-2026-0891',
+    patientName: 'Siti Rahmawati',
+    mrn: 'RM-2026-00142',
+    doctor: 'dr. Amanda Putri, Sp.JP',
+    testName: 'Profil Lipid Lengkap (Kolesterol Total)',
+    unit: 'mg/dL',
+    refRange: '< 200',
+    resultValue: '218',
+    abnormalFlag: 'TINGGI',
+    status: 'TERVALIDASI',
+    date: '25 Nov 2026, 10:20'
+  },
+  {
+    id: 'LAB-2026-0216',
+    visitId: 'VIS-2026-0892',
+    patientName: 'Bambang Hermawan',
+    mrn: 'RM-2026-00143',
+    doctor: 'dr. Robert Wijaya, Sp.PD',
+    testName: 'HbA1c (Glikohemoglobin)',
+    unit: '%',
+    refRange: '4.0 - 5.6',
+    resultValue: '',
+    abnormalFlag: '-',
+    status: 'MENUNGGU_HASIL',
+    date: '25 Nov 2026, 10:35'
+  }
+];
+
+const INITIAL_INVOICES = [
+  {
+    id: 'INV-2026-1102',
+    visitId: 'VIS-2026-0891',
+    patientName: 'Siti Rahmawati',
+    mrn: 'RM-2026-00142',
+    date: '25 Nov 2026',
+    items: [
+      { label: 'Administrasi Rawat Jalan', amount: 35000 },
+      { label: 'Konsultasi Dokter Spesialis Jantung', amount: 250000 },
+      { label: 'Pemeriksaan Lab Profil Lipid', amount: 185000 },
+      { label: 'Farmasi (Amlodipine + Vit B)', amount: 54000 }
+    ],
+    total: 524000,
+    method: '-',
+    status: 'BELUM_BAYAR'
+  },
+  {
+    id: 'INV-2026-1098',
+    visitId: 'VIS-2026-0885',
+    patientName: 'Hendra Wijaya',
+    mrn: 'RM-2026-00145',
+    date: '24 Nov 2026',
+    items: [
+      { label: 'Administrasi Rawat Jalan', amount: 35000 },
+      { label: 'Konsultasi Dokter Spesialis Jantung', amount: 250000 },
+      { label: 'Farmasi (Atorvastatin 20mg)', amount: 96000 }
+    ],
+    total: 381000,
+    method: 'QRIS / Transfer',
+    status: 'LUNAS'
+  }
+];
+
+const INITIAL_AUDIT_LOGS = [
+  {
+    id: 'AUD-9904',
+    timestamp: '25 Nov 2026, 10:05:14',
+    actor: 'dr. Amanda Putri, Sp.JP',
+    role: 'Dokter',
+    action: 'FINALIZE_EMR',
+    resource: 'RME VIS-2026-0891 (v1.0)',
+    ip: '10.24.12.48',
+    detail: 'SHA-256 generated & QR Token MED-QR-891A-9F2C issued'
+  },
+  {
+    id: 'AUD-9903',
+    timestamp: '25 Nov 2026, 09:42:02',
+    actor: 'Ns. Dewi Lestari',
+    role: 'Perawat',
+    action: 'INPUT_VITALS',
+    resource: 'Kunjungan VIS-2026-0892',
+    ip: '10.24.12.19',
+    detail: 'Pemeriksaan awal & tanda vital dicatat'
+  },
+  {
+    id: 'AUD-9902',
+    timestamp: '25 Nov 2026, 09:15:30',
+    actor: 'Nadia Kusuma',
+    role: 'Pendaftaran',
+    action: 'CREATE_VISIT',
+    resource: 'Antrean U-019 (RM-2026-00146)',
+    ip: '10.24.12.11',
+    detail: 'Pendaftaran rawat jalan Poli Umum'
+  },
+  {
+    id: 'AUD-9901',
+    timestamp: '25 Nov 2026, 08:01:12',
+    actor: 'Sullivan Pratama',
+    role: 'Hospital Admin',
+    action: 'LOGIN_SUCCESS',
+    resource: 'Tenant RS-HARAPAN-SEHAT',
+    ip: '10.24.12.05',
+    detail: 'Autentikasi sesi berhasil (RLS Active)'
+  }
+];
+
+// Data Grafik Dashboard per Periode & Poli
+const CHART_DATA_BY_POLI = {
+  'Semua Poli': [
+    { day: 'Sen', masuk: 118, selesai: 109 },
+    { day: 'Sel', masuk: 134, selesai: 128 },
+    { day: 'Rab', masuk: 142, selesai: 131 },
+    { day: 'Kam', masuk: 168, selesai: 159 },
+    { day: 'Jum', masuk: 152, selesai: 146 },
+    { day: 'Sab', masuk: 129, selesai: 124 },
+    { day: 'Min', masuk: 96, selesai: 92 }
+  ],
+  'Poli Umum': [
+    { day: 'Sen', masuk: 42, selesai: 40 },
+    { day: 'Sel', masuk: 48, selesai: 46 },
+    { day: 'Rab', masuk: 51, selesai: 47 },
+    { day: 'Kam', masuk: 59, selesai: 56 },
+    { day: 'Jum', masuk: 53, selesai: 51 },
+    { day: 'Sab', masuk: 44, selesai: 42 },
+    { day: 'Min', masuk: 38, selesai: 36 }
+  ],
+  'Poli Penyakit Dalam': [
+    { day: 'Sen', masuk: 28, selesai: 26 },
+    { day: 'Sel', masuk: 34, selesai: 32 },
+    { day: 'Rab', masuk: 36, selesai: 33 },
+    { day: 'Kam', masuk: 41, selesai: 39 },
+    { day: 'Jum', masuk: 37, selesai: 36 },
+    { day: 'Sab', masuk: 30, selesai: 29 },
+    { day: 'Min', masuk: 20, selesai: 19 }
+  ],
+  'Poli Anak': [
+    { day: 'Sen', masuk: 26, selesai: 24 },
+    { day: 'Sel', masuk: 29, selesai: 28 },
+    { day: 'Rab', masuk: 31, selesai: 29 },
+    { day: 'Kam', masuk: 38, selesai: 36 },
+    { day: 'Jum', masuk: 35, selesai: 34 },
+    { day: 'Sab', masuk: 32, selesai: 31 },
+    { day: 'Min', masuk: 22, selesai: 21 }
+  ],
+  'Poli Jantung': [
+    { day: 'Sen', masuk: 22, selesai: 19 },
+    { day: 'Sel', masuk: 23, selesai: 22 },
+    { day: 'Rab', masuk: 24, selesai: 22 },
+    { day: 'Kam', masuk: 30, selesai: 28 },
+    { day: 'Jum', masuk: 27, selesai: 25 },
+    { day: 'Sab', masuk: 23, selesai: 22 },
+    { day: 'Min', masuk: 16, selesai: 16 }
+  ]
+};
+
+const KPI_BY_PERIOD = {
+  'Minggu ini': {
+    patients: '1.284',
+    patientsDelta: '+12.5%',
+    visits: '142',
+    visitsDelta: '+8.2%',
+    pending: '18',
+    pendingDelta: '-4.1%',
+    revenue: 'Rp 84,5 Jt',
+    revenueDelta: '+15.3%',
+    subLabel: 'vs minggu lalu'
+  },
+  'Hari ini': {
+    patients: '186',
+    patientsDelta: '+6.4%',
+    visits: '48',
+    visitsDelta: '+11.0%',
+    pending: '6',
+    pendingDelta: '-12.0%',
+    revenue: 'Rp 14,8 Jt',
+    revenueDelta: '+9.7%',
+    subLabel: 'vs kemarin'
+  },
+  'Bulan ini': {
+    patients: '5.140',
+    patientsDelta: '+18.9%',
+    visits: '612',
+    visitsDelta: '+14.2%',
+    pending: '24',
+    pendingDelta: '-2.8%',
+    revenue: 'Rp 342,0 Jt',
+    revenueDelta: '+21.4%',
+    subLabel: 'vs bulan lalu'
+  }
+};
+
+const CALENDAR_DAYS = [
+  { day: 22, label: 'Min', slotStatus: 'unavailable' },
+  { day: 23, label: 'Sen', slotStatus: 'available' },
+  { day: 24, label: 'Sel', slotStatus: 'available' },
+  { day: 25, label: 'Rab', slotStatus: 'selected' },
+  { day: 26, label: 'Kam', slotStatus: 'available' },
+  { day: 27, label: 'Jum', slotStatus: 'available' },
+  { day: 28, label: 'Sab', slotStatus: 'unavailable' }
+];
+
+// ============================================================================
+// KOMPONEN HELPER VISUAL (BADGE STATUS, MINI CHARTS SVG, AREA CHART)
+// ============================================================================
+const VisitStatusBadge = ({ status }) => {
+  const styles = {
+    REGISTERED: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
+    WAITING: 'bg-amber-50 text-amber-700 border border-amber-200/70 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-800',
+    IN_SERVICE: 'bg-blue-50 text-blue-700 border border-blue-200/70 dark:bg-blue-900/30 dark:text-blue-300 dark:border-blue-800',
+    COMPLETED: 'bg-emerald-50 text-emerald-700 border border-emerald-200/70 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-800',
+    CANCELLED: 'bg-red-50 text-red-600 border border-red-200/70 dark:bg-red-900/30 dark:text-red-300 dark:border-red-800'
+  };
+  const labels = {
+    REGISTERED: 'REGISTERED',
+    WAITING: 'WAITING',
+    IN_SERVICE: 'IN_SERVICE',
+    COMPLETED: 'COMPLETED',
+    CANCELLED: 'CANCELLED'
+  };
+  return (
+    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-wide ${styles[status] || styles.REGISTERED}`}>
+      {labels[status] || status}
+    </span>
+  );
+};
+
+// Grafik Area Interaktif Statistik Kunjungan Pasien (Gaya Medcare dengan pola arsiran)
+const PatientArrivalAreaChart = ({ data, darkMode }) => {
+  const [hoveredIdx, setHoveredIdx] = useState(3); // Default highlight Kamis (puncak)
+  const width = 640;
+  const height = 220;
+  const padLeft = 36;
+  const padRight = 20;
+  const padTop = 24;
+  const padBottom = 30;
+  const chartW = width - padLeft - padRight;
+  const chartH = height - padTop - padBottom;
+
+  const maxVal = Math.max(...data.map(d => Math.max(d.masuk, d.selesai))) * 1.15;
+
+  const getX = (i) => padLeft + (i / (data.length - 1)) * chartW;
+  const getY = (val) => padTop + chartH - (val / maxVal) * chartH;
+
+  const masukPoints = data.map((d, i) => `${getX(i)},${getY(d.masuk)}`).join(' ');
+  const selesaiPoints = data.map((d, i) => `${getX(i)},${getY(d.selesai)}`).join(' ');
+
+  const areaPath = `M ${getX(0)},${getY(data[0].masuk)} ` +
+    data.map((d, i) => `L ${getX(i)},${getY(d.masuk)}`).join(' ') +
+    ` L ${getX(data.length - 1)},${padTop + chartH} L ${getX(0)},${padTop + chartH} Z`;
+
+  const activePoint = data[hoveredIdx] || data[0];
+  const activeX = getX(hoveredIdx);
+  const activeY = getY(activePoint.masuk);
+
+  return (
+    <div className="relative w-full select-none">
+      <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-56 overflow-visible">
+        <defs>
+          <pattern id="medcareHatch" width="6" height="6" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
+            <line x1="0" y1="0" x2="0" y2="6" stroke="#2563EB" strokeWidth="1.2" strokeOpacity={darkMode ? '0.28' : '0.18'} />
+          </pattern>
+          <linearGradient id="medcareGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#2563EB" stopOpacity="0.18" />
+            <stop offset="100%" stopColor="#2563EB" stopOpacity="0.01" />
+          </linearGradient>
+        </defs>
+
+        {/* Horizontal Grid Lines */}
+        {[0, 0.25, 0.5, 0.75, 1].map((ratio, idx) => {
+          const y = padTop + chartH * (1 - ratio);
+          const val = Math.round(maxVal * ratio);
+          return (
+            <g key={idx}>
+              <line
+                x1={padLeft}
+                y1={y}
+                x2={width - padRight}
+                y2={y}
+                stroke={darkMode ? '#334155' : '#E2E8F0'}
+                strokeDasharray="3 4"
+                strokeWidth="1"
+              />
+              <text
+                x={padLeft - 8}
+                y={y + 4}
+                textAnchor="end"
+                className="text-[10px] fill-slate-400"
+              >
+                {val}
+              </text>
+            </g>
+          );
+        })}
+
+        {/* Area Fill (Gradient + Diagonal Hatch ala Medcare) */}
+        <path d={areaPath} fill="url(#medcareGrad)" />
+        <path d={areaPath} fill="url(#medcareHatch)" />
+
+        {/* Garis Pasien Selesai (Hijau halus) */}
+        <polyline
+          fill="none"
+          stroke="#10B981"
+          strokeWidth="2"
+          strokeDasharray="4 3"
+          points={selesaiPoints}
+        />
+
+        {/* Garis Pasien Masuk (Royal Blue) */}
+        <polyline
+          fill="none"
+          stroke="#2563EB"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          points={masukPoints}
+        />
+
+        {/* Highlight Pill Bar vertikal di titik aktif (ciri khas desain Medcare) */}
+        <rect
+          x={activeX - 7}
+          y={activeY}
+          width="14"
+          height={Math.max(12, padTop + chartH - activeY)}
+          rx="7"
+          fill="#2563EB"
+          className="transition-all duration-300"
+        />
+
+        {/* Titik Data Interaktif */}
+        {data.map((d, i) => {
+          const cx = getX(i);
+          const cy = getY(d.masuk);
+          const isHovered = i === hoveredIdx;
+          return (
+            <g key={d.day} className="cursor-pointer" onMouseEnter={() => setHoveredIdx(i)} onClick={() => setHoveredIdx(i)}>
+              {/* Area hit invisible yang lebih luas */}
+              <rect x={cx - 24} y={padTop} width="48" height={chartH + 24} fill="transparent" />
+              <circle
+                cx={cx}
+                cy={cy}
+                r={isHovered ? 5.5 : 3.5}
+                fill={isHovered ? '#FFFFFF' : '#0F172A'}
+                stroke="#2563EB"
+                strokeWidth={isHovered ? 3 : 1.5}
+              />
+              <text
+                x={cx}
+                y={height - 8}
+                textAnchor="middle"
+                className={`text-[11px] font-medium ${isHovered ? 'fill-blue-600 font-semibold' : 'fill-slate-400'}`}
+              >
+                {d.day}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+
+      {/* Floating Tooltip (Selalu sinkron dengan titik aktif) */}
+      <div
+        className={`absolute top-2 transition-all duration-200 pointer-events-none z-10 rounded-xl px-3.5 py-2.5 shadow-lg border text-xs ${
+          darkMode
+            ? 'bg-slate-800/95 border-slate-700 text-slate-100'
+            : 'bg-white/95 border-slate-100 text-slate-800'
+        }`}
+        style={{
+          left: hoveredIdx > 4 ? 'auto' : `${Math.min(68, Math.max(8, (hoveredIdx / (data.length - 1)) * 75 + 8))}%`,
+          right: hoveredIdx > 4 ? '6%' : 'auto'
+        }}
+      >
+        <div className="font-semibold text-[11px] text-slate-400 mb-1">
+          Hari {activePoint.day} • Nov 2026
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-300">
+            <span className="w-2 h-2 rounded-full bg-blue-600" />
+            Pasien Masuk
+          </span>
+          <span className="font-bold text-blue-600 dark:text-blue-400">{activePoint.masuk}</span>
+        </div>
+        <div className="flex items-center justify-between gap-4 mt-0.5">
+          <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-300">
+            <span className="w-2 h-2 rounded-full bg-emerald-500" />
+            Selesai Diperiksa
+          </span>
+          <span className="font-bold text-emerald-600 dark:text-emerald-400">{activePoint.selesai}</span>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ============================================================================
+// KOMPONEN UTAMA APLIKASI: MEDCARE SIMRS SAAS
+// ============================================================================
+export default function App() {
+  // State UI & Navigasi
+  const [darkMode, setDarkMode] = useState(false);
+  const [activeMenu, setActiveMenu] = useState('dashboard');
+  const [activeRole, setActiveRole] = useState('DOCTOR');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [quickSearchOpen, setQuickSearchOpen] = useState(false);
+  const [quickSearchQuery, setQuickSearchQuery] = useState('');
+  const [globalSearch, setGlobalSearch] = useState('');
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+  const [toast, setToast] = useState(null);
+
+  // State Dashboard
+  const [period, setPeriod] = useState('Minggu ini');
+  const [selectedPoli, setSelectedPoli] = useState('Semua Poli');
+  const [selectedDay, setSelectedDay] = useState(25);
+
+  // State Data SIMRS (Stateful & Terintegrasi antar modul)
+  const [patients, setPatients] = useState(INITIAL_PATIENTS);
+  const [doctors] = useState(INITIAL_DOCTORS);
+  const [visits, setVisits] = useState(INITIAL_VISITS);
+  const [prescriptions, setPrescriptions] = useState(INITIAL_PRESCRIPTIONS);
+  const [medicines, setMedicines] = useState(INITIAL_MEDICINES);
+  const [labOrders, setLabOrders] = useState(INITIAL_LAB_ORDERS);
+  const [invoices, setInvoices] = useState(INITIAL_INVOICES);
+  const [auditLogs, setAuditLogs] = useState(INITIAL_AUDIT_LOGS);
+
+  // State Modal Pasien Baru
+  const [patientModalOpen, setPatientModalOpen] = useState(false);
+  const [newPatientForm, setNewPatientForm] = useState({
+    name: '',
+    nik: '',
+    gender: 'Perempuan',
+    dob: '',
+    phone: '',
+    address: '',
+    emergencyContact: ''
+  });
+
+  // State Klinis & RME
+  const [selectedVisitId, setSelectedVisitId] = useState('VIS-2026-0892');
+  const [finalizeModalOpen, setFinalizeModalOpen] = useState(false);
+  const [addendumText, setAddendumText] = useState('');
+  const [addendumModalOpen, setAddendumModalOpen] = useState(false);
+
+  // State Digital Trust Verification
+  const [verifyTokenInput, setVerifyTokenInput] = useState('MED-QR-891A-9F2C');
+  const [verifiedResult, setVerifiedResult] = useState(null);
+
+  // State Pendaftaran Kunjungan Baru
+  const [regForm, setRegForm] = useState({
+    patientId: 'PAT-001',
+    poli: 'Poli Umum',
+    doctor: 'dr. Farhan Hakim',
+    complaint: ''
+  });
+
+  // State Lab Input
+  const [editingLabId, setEditingLabId] = useState(null);
+  const [labResultInput, setLabResultInput] = useState('');
+
+  // State Master Data Tab
+  const [masterTab, setMasterTab] = useState('dokter');
+
+  // Role info aktif
+  const roleInfo = ROLES_CONFIG[activeRole];
+
+  // Helper Toast
+  const showToast = (message, type = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3500);
+  };
+
+  // Helper Catat Audit Log otomatis (FR-027)
+  const addAuditLog = (action, resource, detail) => {
+    const now = new Date();
+    const timeStr = `25 Nov 2026, ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+    const newLog = {
+      id: `AUD-${Math.floor(1000 + Math.random() * 9000)}`,
+      timestamp: timeStr,
+      actor: roleInfo.userName,
+      role: roleInfo.label,
+      action,
+      resource,
+      ip: '10.24.12.52',
+      detail
+    };
+    setAuditLogs(prev => [newLog, ...prev]);
+  };
+
+  // Shortcut Keyboard Cmd+K / Ctrl+K
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setQuickSearchOpen(prev => !prev);
+      }
+      if (e.key === 'Escape') {
+        setQuickSearchOpen(false);
+        setPatientModalOpen(false);
+        setFinalizeModalOpen(false);
+        setLogoutModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  // Jika ganti role dan menu aktif tidak diizinkan, kembali ke dashboard
+  const handleRoleChange = (newRole) => {
+    setActiveRole(newRole);
+    const allowed = ROLES_CONFIG[newRole].allowedMenus;
+    if (!allowed.includes(activeMenu)) {
+      setActiveMenu('dashboard');
+    }
+    showToast(`Beralih ke peran demo: ${ROLES_CONFIG[newRole].label}`, 'info');
+  };
+
+  // Definisi Menu Sidebar
+  const mainMenuItems = [
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'patients', label: 'Pasien', icon: Users },
+    { id: 'registration', label: 'Pendaftaran & Antrean', icon: ClipboardList },
+    { id: 'clinical', label: 'Klinis & RME', icon: Stethoscope },
+    { id: 'pharmacy', label: 'Farmasi', icon: Pill },
+    { id: 'laboratory', label: 'Laboratorium', icon: FlaskConical },
+    { id: 'billing', label: 'Kasir & Tagihan', icon: CreditCard }
+  ];
+
+  const otherMenuItems = [
+    { id: 'digital-trust', label: 'Verifikasi & Digital Trust', icon: ShieldCheck },
+    { id: 'audit', label: 'Audit Trail', icon: FileClock },
+    { id: 'master-data', label: 'Dokter & Master Data', icon: Building2 },
+    { id: 'satusehat', label: 'Integrasi SATUSEHAT', icon: Link2 },
+    { id: 'settings', label: 'Pengaturan & Role', icon: Settings }
+  ];
+
+  // Deteksi duplikasi pasien pada modal registrasi (FR-005)
+  const duplicateWarning = useMemo(() => {
+    if (!newPatientForm.name && !newPatientForm.nik) return null;
+    return patients.find(
+      p =>
+        (newPatientForm.nik.length >= 6 && p.nik === newPatientForm.nik) ||
+        (newPatientForm.name.length >= 4 &&
+          p.name.toLowerCase() === newPatientForm.name.toLowerCase().trim())
+    );
+  }, [newPatientForm.name, newPatientForm.nik, patients]);
+
+  // Tambah Pasien Baru
+  const handleCreatePatient = (e) => {
+    e.preventDefault();
+    if (!newPatientForm.name.trim()) return;
+    const nextNum = 147 + patients.length;
+    const newMrn = `RM-2026-00${nextNum}`;
+    const newPat = {
+      id: `PAT-00${patients.length + 1}`,
+      mrn: newMrn,
+      name: newPatientForm.name.trim(),
+      nik: newPatientForm.nik || '-',
+      gender: newPatientForm.gender,
+      dob: newPatientForm.dob || '1990-01-01',
+      age: newPatientForm.dob ? Math.max(1, 2026 - parseInt(newPatientForm.dob.slice(0, 4), 10)) : 30,
+      phone: newPatientForm.phone || '-',
+      address: newPatientForm.address || '-',
+      emergencyContact: newPatientForm.emergencyContact || '-',
+      bloodType: '-',
+      allergies: 'Belum tercatat',
+      lastVisit: 'Baru Terdaftar',
+      status: 'Aktif'
+    };
+    setPatients(prev => [newPat, ...prev]);
+    addAuditLog('CREATE_PATIENT', `${newMrn} - ${newPat.name}`, 'Registrasi pasien baru berhasil');
+    setPatientModalOpen(false);
+    setNewPatientForm({ name: '', nik: '', gender: 'Perempuan', dob: '', phone: '', address: '', emergencyContact: '' });
+    showToast(`Pasien ${newPat.name} berhasil didaftarkan dengan MRN ${newMrn}`);
+  };
+
+  // Tambah Kunjungan Rawat Jalan
+  const handleCreateVisit = (e) => {
+    e.preventDefault();
+    const patient = patients.find(p => p.id === regForm.patientId);
+    if (!patient) return;
+    const prefix = regForm.poli.includes('Jantung') ? 'A' : regForm.poli.includes('Dalam') ? 'B' : regForm.poli.includes('Anak') ? 'C' : 'U';
+    const queueNo = `${prefix}-0${20 + visits.length}`;
+    const newVisit = {
+      id: `VIS-2026-0${895 + visits.length}`,
+      queueNo,
+      mrn: patient.mrn,
+      patientName: patient.name,
+      patientAge: patient.age,
+      doctor: regForm.doctor,
+      poli: regForm.poli,
+      date: '25 Nov 2026',
+      dayKey: 25,
+      time: '12:15 WIB',
+      complaint: regForm.complaint || 'Konsultasi rawat jalan',
+      diagnosis: 'Menunggu Pemeriksaan',
+      status: 'REGISTERED',
+      trustVerified: false,
+      docVersion: 'Draft',
+      sha256: null,
+      qrToken: null,
+      finalizedAt: null,
+      vitals: { bp: '120/80', hr: '80', temp: '36.5', spo2: '99', rr: '18', weight: '60', height: '165' },
+      soap: { subjective: regForm.complaint || '', objective: '', assessment: '', plan: '' },
+      addendums: []
+    };
+    setVisits(prev => [newVisit, ...prev]);
+    addAuditLog('CREATE_VISIT', `${newVisit.id} (${queueNo})`, `Pendaftaran ${patient.name} ke ${regForm.poli}`);
+    setRegForm(prev => ({ ...prev, complaint: '' }));
+    showToast(`Antrean ${queueNo} berhasil dibuat untuk ${patient.name}`);
+  };
+
+  // Update Status Kunjungan
+  const updateVisitStatus = (visitId, nextStatus) => {
+    setVisits(prev =>
+      prev.map(v => (v.id === visitId ? { ...v, status: nextStatus } : v))
+    );
+    addAuditLog('UPDATE_VISIT_STATUS', visitId, `Status kunjungan diubah menjadi ${nextStatus}`);
+    showToast(`Status kunjungan ${visitId} diperbarui ke ${nextStatus}`, nextStatus === 'CANCELLED' ? 'error' : 'success');
+  };
+
+  // Update Vitals / SOAP pada kunjungan terpilih (selama belum final)
+  const selectedVisit = visits.find(v => v.id === selectedVisitId) || visits[0];
+
+  const updateSelectedVisitField = (section, field, value) => {
+    if (selectedVisit.trustVerified) return; // Immutable setelah final
+    setVisits(prev =>
+      prev.map(v => {
+        if (v.id !== selectedVisit.id) return v;
+        return {
+          ...v,
+          [section]: {
+            ...v[section],
+            [field]: value
+          }
+        };
+      })
+    );
+  };
+
+  // Finalisasi RME -> Generate Version, SHA-256 Hash & QR Token (FR-013, FR-022, FR-023)
+  const handleFinalizeEMR = () => {
+    const payload = `${selectedVisit.id}|${selectedVisit.mrn}|${JSON.stringify(selectedVisit.soap)}|${JSON.stringify(selectedVisit.vitals)}`;
+    const hash = generateSimulatedSHA256(payload);
+    const token = `MED-QR-${selectedVisit.id.slice(-3)}-${hash.slice(0, 4).toUpperCase()}`;
+    const nowTime = '25 Nov 2026, 12:18 WIB';
+
+    setVisits(prev =>
+      prev.map(v =>
+        v.id === selectedVisit.id
+          ? {
+              ...v,
+              status: 'COMPLETED',
+              trustVerified: true,
+              docVersion: 'v1.0',
+              sha256: hash,
+              qrToken: token,
+              finalizedAt: nowTime,
+              diagnosis: v.soap.assessment || v.diagnosis
+            }
+          : v
+      )
+    );
+    addAuditLog('FINALIZE_EMR', `${selectedVisit.id} (v1.0)`, `SHA-256: ${hash.slice(0, 16)}... | Token: ${token}`);
+    setFinalizeModalOpen(false);
+    showToast(`RME ${selectedVisit.id} berhasil difinalisasi & disegel SHA-256!`);
+  };
+
+  // Tambah Addendum pada RME Final (FR-011)
+  const handleAddAddendum = (e) => {
+    e.preventDefault();
+    if (!addendumText.trim()) return;
+    const newAddendum = {
+      id: `ADD-${Date.now().toString().slice(-4)}`,
+      author: roleInfo.userName,
+      timestamp: '25 Nov 2026, 12:20 WIB',
+      note: addendumText.trim()
+    };
+    setVisits(prev =>
+      prev.map(v =>
+        v.id === selectedVisit.id
+          ? {
+              ...v,
+              docVersion: `v1.${v.addendums.length + 1}`,
+              addendums: [...v.addendums, newAddendum]
+            }
+          : v
+      )
+    );
+    addAuditLog('EMR_ADDENDUM', selectedVisit.id, 'Menambahkan catatan addendum tanpa mengubah RME asli');
+    setAddendumText('');
+    setAddendumModalOpen(false);
+    showToast('Addendum berhasil ditambahkan ke riwayat RME.');
+  };
+
+  // Verifikasi Token QR di Portal Digital Trust (FR-023)
+  const handleVerifyToken = (tokenToCheck) => {
+    const clean = (tokenToCheck || verifyTokenInput).trim().toUpperCase();
+    const matched = visits.find(v => v.trustVerified && v.qrToken === clean);
+    if (matched) {
+      setVerifiedResult({
+        status: 'MATCH',
+        docType: 'Rekam Medis Elektronik (Ringkasan Rawat Jalan)',
+        docId: matched.id,
+        version: matched.docVersion,
+        issuer: 'RS Harapan Sehat (Tenant ID: TEN-HS-001)',
+        finalizedAt: matched.finalizedAt,
+        sha256: matched.sha256,
+        token: matched.qrToken
+      });
+      addAuditLog('VERIFY_DOCUMENT_QR', matched.qrToken, 'Verifikasi publik SHA-256 status: MATCH');
+    } else {
+      setVerifiedResult({
+        status: 'MISMATCH',
+        token: clean
+      });
+    }
+  };
+
+  // Farmasi: Dispensing Resep & Kurangi Stok Obat (FR-016)
+  const handleDispensePrescription = (rxId) => {
+    const rx = prescriptions.find(r => r.id === rxId);
+    if (!rx || rx.status === 'SELESAI_DISPENSING') return;
+
+    setMedicines(prevMeds =>
+      prevMeds.map(med => {
+        const item = rx.items.find(i => i.medId === med.id);
+        return item ? { ...med, stock: Math.max(0, med.stock - item.qty) } : med;
+      })
+    );
+    setPrescriptions(prev =>
+      prev.map(r => (r.id === rxId ? { ...r, status: 'SELESAI_DISPENSING' } : r))
+    );
+    addAuditLog('PHARMACY_DISPENSE', rxId, `Verifikasi & penyerahan obat selesai, stok otomatis berkurang`);
+    showToast(`Resep ${rxId} telah diserahkan & stok farmasi diperbarui.`);
+  };
+
+  // Lab: Simpan & Validasi Hasil (FR-018)
+  const handleValidateLab = (orderId) => {
+    if (!labResultInput.trim()) return;
+    const numVal = parseFloat(labResultInput);
+    const isAbnormal = !isNaN(numVal) && numVal > 5.6;
+    setLabOrders(prev =>
+      prev.map(o =>
+        o.id === orderId
+          ? {
+              ...o,
+              resultValue: labResultInput.trim(),
+              abnormalFlag: isAbnormal ? 'TINGGI' : 'NORMAL',
+              status: 'TERVALIDASI'
+            }
+          : o
+      )
+    );
+    addAuditLog('LAB_VALIDATE', orderId, `Hasil lab divalidasi (${labResultInput.trim()})`);
+    setEditingLabId(null);
+    setLabResultInput('');
+    showToast(`Hasil pemeriksaan ${orderId} berhasil divalidasi.`);
+  };
+
+  // Billing: Proses Pembayaran (FR-020)
+  const handlePayInvoice = (invId, method) => {
+    setInvoices(prev =>
+      prev.map(inv => (inv.id === invId ? { ...inv, status: 'LUNAS', method } : inv))
+    );
+    addAuditLog('PAYMENT_SETTLED', invId, `Pembayaran lunas melalui metode ${method}`);
+    showToast(`Tagihan ${invId} berhasil dibayar (${method}).`);
+  };
+
+  // Export CSV Simulasi
+  const handleExportCSV = () => {
+    const headers = 'No Antrean,MRN,Nama Pasien,Dokter,Poli,Tanggal,Status\n';
+    const rows = visits.map(v => `${v.queueNo},${v.mrn},"${v.patientName}","${v.doctor}",${v.poli},${v.date},${v.status}`).join('\n');
+    const blob = new Blob([headers + rows], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `medcare-kunjungan-${period.toLowerCase().replace(/\s+/g, '-')}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    addAuditLog('EXPORT_CSV', 'Dashboard Kunjungan', `Export CSV periode ${period}`);
+    showToast('File CSV berhasil diunduh.');
+  };
+
+  // Filter kunjungan untuk tabel dashboard (berdasarkan pencarian global)
+  const filteredDashboardVisits = useMemo(() => {
+    return visits.filter(v => {
+      const q = globalSearch.toLowerCase().trim();
+      if (!q) return true;
+      return (
+        v.patientName.toLowerCase().includes(q) ||
+        v.mrn.toLowerCase().includes(q) ||
+        v.queueNo.toLowerCase().includes(q) ||
+        v.doctor.toLowerCase().includes(q) ||
+        v.poli.toLowerCase().includes(q)
+      );
+    });
+  }, [visits, globalSearch]);
+
+  const currentKPI = KPI_BY_PERIOD[period];
+  const currentChartData = CHART_DATA_BY_POLI[selectedPoli] || CHART_DATA_BY_POLI['Semua Poli'];
+
+  // ============================================================================
+  // RENDER HALAMAN SESUAI MENU AKTIF (SWITCH-CASE)
+  // ============================================================================
+  const renderMainContent = () => {
+    switch (activeMenu) {
+      // ----------------------------------------------------------------------
+      // 1. DASHBOARD UTAMA (GAYA MEDCARE)
+      // ----------------------------------------------------------------------
+      case 'dashboard':
+        return (
+          <div className="space-y-6">
+            {/* Header Sapaan & Kontrol Aksi */}
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+              <div>
+                <h1 className="text-2xl sm:text-[26px] font-semibold tracking-tight text-slate-900 dark:text-white">
+                  Selamat datang kembali, {roleInfo.shortName}!
+                </h1>
+                <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                  Ringkasan operasional rawat jalan & status Healthcare Digital Trust hari ini.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  onClick={handleExportCSV}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-medium bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700 transition"
+                >
+                  <span>Export CSV</span>
+                  <Download className="w-3.5 h-3.5 text-slate-500" />
+                </button>
+                <button
+                  onClick={() => {
+                    addAuditLog('GENERATE_REPORT', `Laporan ${period}`, 'Ringkasan manajemen dicetak');
+                    showToast(`Laporan ringkasan periode "${period}" berhasil dibuat.`);
+                  }}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-medium bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700 transition"
+                >
+                  <span>Buat Laporan</span>
+                  <FileText className="w-3.5 h-3.5 text-slate-500" />
+                </button>
+                <div className="relative">
+                  <select
+                    value={period}
+                    onChange={(e) => setPeriod(e.target.value)}
+                    className="appearance-none pl-4 pr-9 py-2.5 rounded-full text-xs font-semibold bg-blue-600 text-white shadow-md shadow-blue-600/20 hover:bg-blue-700 transition cursor-pointer focus:outline-none"
+                  >
+                    <option value="Minggu ini">Minggu ini</option>
+                    <option value="Hari ini">Hari ini</option>
+                    <option value="Bulan ini">Bulan ini</option>
+                  </select>
+                  <ChevronDown className="w-3.5 h-3.5 text-white absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+              </div>
+            </div>
+
+            {/* 4 Kartu Statistik KPI dengan Mini Chart SVG */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+              {/* Card 1: Total Pasien */}
+              <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-md transition-shadow">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 dark:text-blue-400">
+                      <Users className="w-4 h-4" />
+                    </div>
+                    <span className="text-sm font-medium text-slate-700 dark:text-slate-200">Total Pasien</span>
+                  </div>
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-600 text-white">
+                    {currentKPI.patientsDelta}
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-2 mb-3">
+                  <span className="text-2xl font-semibold text-slate-900 dark:text-white tracking-tight">{currentKPI.patients}</span>
+                  <span className="text-[11px] text-slate-400">{currentKPI.subLabel}</span>
+                </div>
+                {/* Mini Area Sparkline Biru */}
+                <svg viewBox="0 0 180 42" className="w-full h-10">
+                  <defs>
+                    <linearGradient id="spark1" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#2563EB" stopOpacity="0.25" />
+                      <stop offset="100%" stopColor="#2563EB" stopOpacity="0" />
+                    </linearGradient>
+                  </defs>
+                  <path d="M0,34 Q25,28 45,16 T90,22 T135,10 T180,14 L180,42 L0,42 Z" fill="url(#spark1)" />
+                  <path d="M0,34 Q25,28 45,16 T90,22 T135,10 T180,14" fill="none" stroke="#2563EB" strokeWidth="2" strokeLinecap="round" />
+                  <circle cx="135" cy="10" r="3" fill="#2563EB" />
+                </svg>
+              </div>
+
+              {/* Card 2: Kunjungan Hari Ini */}
+              <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-md transition-shadow">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 dark:text-blue-400">
+                      <Calendar className="w-4 h-4" />
+                    </div>
+                    <span className="text-sm font-medium text-slate-700 dark:text-slate-200">Kunjungan Hari Ini</span>
+                  </div>
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300">
+                    {currentKPI.visitsDelta}
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-2 mb-3">
+                  <span className="text-2xl font-semibold text-slate-900 dark:text-white tracking-tight">{currentKPI.visits}</span>
+                  <span className="text-[11px] text-slate-400">{currentKPI.subLabel}</span>
+                </div>
+                {/* Mini Bar Chart Biru */}
+                <div className="flex items-end justify-between h-10 gap-1.5 pt-1">
+                  {[35, 55, 45, 95, 65, 50, 75, 60].map((h, idx) => (
+                    <div
+                      key={idx}
+                      style={{ height: `${h}%` }}
+                      className={`flex-1 rounded-t-md transition-all ${
+                        idx === 3 ? 'bg-blue-600' : 'bg-slate-200/80 dark:bg-slate-700'
+                      }`}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              {/* Card 3: RME & Lab Pending */}
+              <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-md transition-shadow">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-red-50 dark:bg-red-900/30 flex items-center justify-center text-red-500">
+                      <FileText className="w-4 h-4" />
+                    </div>
+                    <span className="text-sm font-medium text-slate-700 dark:text-slate-200">RME & Lab Pending</span>
+                  </div>
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-50 text-red-600 dark:bg-red-900/40 dark:text-red-300">
+                    {currentKPI.pendingDelta}
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-2 mb-3">
+                  <span className="text-2xl font-semibold text-slate-900 dark:text-white tracking-tight">{currentKPI.pending}</span>
+                  <span className="text-[11px] text-slate-400">{currentKPI.subLabel}</span>
+                </div>
+                {/* Segmented Progress Bar */}
+                <div className="space-y-1.5 pt-1">
+                  <div className="flex justify-between text-[10px] text-slate-400">
+                    <span>Draft RME (12)</span>
+                    <span>Lab (6)</span>
+                  </div>
+                  <div className="w-full h-3.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex gap-0.5 p-0.5">
+                    <div className="h-full bg-blue-600 rounded-l-full" style={{ width: '58%' }} />
+                    <div className="h-full bg-blue-300 dark:bg-blue-500/60 rounded-r-full" style={{ width: '28%' }} />
+                  </div>
+                </div>
+              </div>
+
+              {/* Card 4: Total Pembayaran */}
+              <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-md transition-shadow">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+                      <CreditCard className="w-4 h-4" />
+                    </div>
+                    <span className="text-sm font-medium text-slate-700 dark:text-slate-200">Total Pembayaran</span>
+                  </div>
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-300">
+                    {currentKPI.revenueDelta}
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-2 mb-3">
+                  <span className="text-2xl font-semibold text-slate-900 dark:text-white tracking-tight">{currentKPI.revenue}</span>
+                  <span className="text-[11px] text-slate-400">{currentKPI.subLabel}</span>
+                </div>
+                {/* Mini Bar Chart Hijau/Biru */}
+                <div className="flex items-end justify-between h-10 gap-1.5 pt-1">
+                  {[42, 58, 48, 68, 82, 74, 96].map((h, idx) => (
+                    <div
+                      key={idx}
+                      style={{ height: `${h}%` }}
+                      className={`flex-1 rounded-t-md ${
+                        idx >= 5 ? 'bg-emerald-500' : 'bg-blue-100 dark:bg-blue-900/40'
+                      }`}
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Grid 2 Kolom (8:4 di desktop): Statistik Kunjungan & Panel Dokter */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              {/* Kiri (8 kolom): Grafik Statistik Kunjungan Pasien */}
+              <div className="lg:col-span-8 bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-100 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 dark:text-blue-400">
+                      <Activity className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                        Statistik Kunjungan Pasien
+                      </h2>
+                      <p className="text-xs text-slate-400">Perbandingan pasien masuk vs selesai diperiksa</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={selectedPoli}
+                      onChange={(e) => setSelectedPoli(e.target.value)}
+                      className="text-xs font-medium px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    >
+                      {Object.keys(CHART_DATA_BY_POLI).map(poli => (
+                        <option key={poli} value={poli}>{poli}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="flex items-baseline gap-3 mb-3">
+                  <span className="text-3xl font-semibold text-slate-900 dark:text-white tracking-tight">
+                    {currentChartData.reduce((acc, d) => acc + d.masuk, 0)} Kunjungan
+                  </span>
+                  <span className="text-xs text-emerald-600 font-medium bg-emerald-50 dark:bg-emerald-900/30 px-2 py-0.5 rounded-full">
+                    94.8% tingkat penyelesaian
+                  </span>
+                </div>
+
+                <PatientArrivalAreaChart data={currentChartData} darkMode={darkMode} />
+              </div>
+
+              {/* Kanan (4 kolom): Profil Dokter Unggulan & Daftar Dokter */}
+              <div className="lg:col-span-4 space-y-4">
+                {/* Kartu Dokter Unggulan */}
+                <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-100 dark:border-slate-800 shadow-sm">
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-2">
+                      <div className="w-7 h-7 rounded-lg bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center text-blue-600">
+                        <Stethoscope className="w-4 h-4" />
+                      </div>
+                      <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Dokter Unggulan</h3>
+                    </div>
+                    <button
+                      onClick={() => setActiveMenu('master-data')}
+                      title="Lihat semua dokter"
+                      className="w-8 h-8 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 flex items-center justify-center hover:scale-105 transition"
+                    >
+                      <ArrowUpRight className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {/* Banner Profil Dokter */}
+                  <div className="relative rounded-2xl bg-gradient-to-br from-slate-50 via-blue-50/70 to-indigo-50/80 dark:from-slate-800 dark:to-slate-800/80 p-4 border border-slate-100 dark:border-slate-700/60 overflow-hidden">
+                    <div className="flex items-start justify-between mb-3">
+                      <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center text-xl font-bold shadow-md shadow-blue-600/20">
+                        AP
+                      </div>
+                      <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-blue-600 text-white shadow-sm">
+                        Kardiologi
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h4 className="text-sm font-semibold text-slate-900 dark:text-white">dr. Amanda Putri, Sp.JP</h4>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">Sp.JP, FIHA • Poli Jantung</p>
+                      </div>
+                      <button
+                        onClick={() => showToast('Membuka pesan cepat ke dr. Amanda Putri, Sp.JP', 'info')}
+                        className="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-sm hover:bg-blue-700 transition"
+                      >
+                        <Mail className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-slate-200/70 dark:border-slate-700 text-[11px]">
+                      <div>
+                        <span className="text-slate-400 block">Jadwal Praktik</span>
+                        <span className="font-medium text-slate-700 dark:text-slate-200">08:00 - 14:00 WIB</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block">Pasien Hari Ini</span>
+                        <span className="font-medium text-emerald-600 dark:text-emerald-400">18 Pasien • Tersedia</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Daftar Dokter & Status Ketersediaan */}
+                  <div className="mt-4 space-y-2.5">
+                    {doctors.slice(1, 5).map(doc => (
+                      <div
+                        key={doc.id}
+                        className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/60 hover:bg-slate-100/80 dark:hover:bg-slate-800 transition"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className={`w-9 h-9 rounded-full bg-gradient-to-br ${doc.color} text-white text-xs font-bold flex items-center justify-center shrink-0`}>
+                            {doc.initials}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">{doc.name}</p>
+                            <p className="text-[11px] text-slate-400 truncate">{doc.specialty}</p>
+                          </div>
+                        </div>
+                        <span
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold shrink-0 ${
+                            doc.status === 'Tersedia'
+                              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
+                              : doc.status === 'Sedang Periksa'
+                              ? 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
+                              : 'bg-slate-200/80 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+                          }`}
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              doc.status === 'Tersedia'
+                                ? 'bg-emerald-500'
+                                : doc.status === 'Sedang Periksa'
+                                ? 'bg-amber-500'
+                                : 'bg-slate-400'
+                            }`}
+                          />
+                          {doc.status}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Bagian Bawah: Antrean & Kunjungan Rawat Jalan */}
+            <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-100 dark:border-slate-800 shadow-sm">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center text-blue-600">
+                    <ClipboardList className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                      Antrean & Kunjungan Rawat Jalan
+                    </h2>
+                    <p className="text-xs text-slate-400">Pilih tanggal untuk meninjau slot antrean & akses RME</p>
+                  </div>
+                </div>
+
+                {/* Legenda Slot + Tombol Panah Hitam */}
+                <div className="flex flex-wrap items-center gap-4">
+                  <div className="flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400">
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500" /> Tersedia
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-blue-600" /> Terpilih
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-600" /> Tidak Tersedia
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => setActiveMenu('registration')}
+                    title="Buka halaman pendaftaran & antrean"
+                    className="w-8 h-8 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 flex items-center justify-center hover:scale-105 transition"
+                  >
+                    <ArrowUpRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Kalender Tanggal Horizontal Interaktif (7 Hari) */}
+              <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-4 border-b border-slate-100 dark:border-slate-800">
+                {CALENDAR_DAYS.map(item => {
+                  const isSelected = selectedDay === item.day;
+                  const isUnavailable = item.slotStatus === 'unavailable';
+                  return (
+                    <button
+                      key={item.day}
+                      disabled={isUnavailable}
+                      onClick={() => setSelectedDay(item.day)}
+                      className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium transition shrink-0 ${
+                        isSelected
+                          ? 'bg-blue-600 text-white shadow-md shadow-blue-600/25'
+                          : isUnavailable
+                          ? 'bg-slate-100 dark:bg-slate-800/50 text-slate-400 cursor-not-allowed'
+                          : 'bg-emerald-50/70 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/40'
+                      }`}
+                    >
+                      <span>{item.label}</span>
+                      <span className={`font-bold ${isSelected ? 'text-white' : ''}`}>{item.day} Nov</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Tabel Kunjungan Pasien */}
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800">
+                      <th className="py-3 px-3">Antrean & MRN</th>
+                      <th className="py-3 px-3">Pasien</th>
+                      <th className="py-3 px-3">Dokter & Poli</th>
+                      <th className="py-3 px-3">Tanggal / Jam</th>
+                      <th className="py-3 px-3">Keluhan / Diagnosis</th>
+                      <th className="py-3 px-3">Status</th>
+                      <th className="py-3 px-3">Digital Trust</th>
+                      <th className="py-3 px-3 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                    {filteredDashboardVisits.map(v => (
+                      <tr key={v.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+                        <td className="py-3.5 px-3">
+                          <span className="font-bold text-blue-600 dark:text-blue-400 block">{v.queueNo}</span>
+                          <span className="text-[11px] text-slate-400 font-mono">{v.mrn}</span>
+                        </td>
+                        <td className="py-3.5 px-3">
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold flex items-center justify-center text-[11px]">
+                              {v.patientName.split(' ').map(n => n[0]).slice(0, 2).join('')}
+                            </div>
+                            <div>
+                              <p className="font-semibold text-slate-800 dark:text-slate-100">{v.patientName}</p>
+                              <p className="text-[11px] text-slate-400">Usia {v.patientAge} thn</p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-3">
+                          <p className="font-medium text-slate-700 dark:text-slate-200">{v.doctor}</p>
+                          <p className="text-[11px] text-slate-400">{v.poli}</p>
+                        </td>
+                        <td className="py-3.5 px-3">
+                          <p className="font-medium text-slate-700 dark:text-slate-200">{v.time}</p>
+                          <p className="text-[11px] text-slate-400">{v.date}</p>
+                        </td>
+                        <td className="py-3.5 px-3 max-w-[190px]">
+                          <span className="inline-block px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] truncate max-w-full">
+                            {v.diagnosis !== 'Menunggu Pemeriksaan' ? v.diagnosis : v.complaint}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-3">
+                          <VisitStatusBadge status={v.status} />
+                        </td>
+                        <td className="py-3.5 px-3">
+                          {v.trustVerified ? (
+                            <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium text-[11px]">
+                              <ShieldCheck className="w-4 h-4" /> SHA-256
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-slate-400 text-[11px]">
+                              <Clock className="w-3.5 h-3.5" /> Draft
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-3">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              onClick={() => {
+                                setSelectedVisitId(v.id);
+                                setActiveMenu('clinical');
+                              }}
+                              title="Buka RME / SOAP"
+                              className="p-2 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 hover:bg-blue-100 transition"
+                            >
+                              <Stethoscope className="w-3.5 h-3.5" />
+                            </button>
+                            {v.trustVerified && (
+                              <button
+                                onClick={() => {
+                                  setVerifyTokenInput(v.qrToken);
+                                  handleVerifyToken(v.qrToken);
+                                  setActiveMenu('digital-trust');
+                                }}
+                                title="Verifikasi QR Dokumen"
+                                className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 transition"
+                              >
+                                <QrCode className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            {v.status !== 'COMPLETED' && v.status !== 'CANCELLED' && (
+                              <button
+                                onClick={() => updateVisitStatus(v.id, 'CANCELLED')}
+                                title="Batalkan Kunjungan"
+                                className="p-2 rounded-lg bg-red-50 dark:bg-red-900/30 text-red-500 hover:bg-red-100 transition"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        );
+
+      // ----------------------------------------------------------------------
+      // 2. MANAJEMEN PASIEN (FR-005 & FR-006)
+      // ----------------------------------------------------------------------
+      case 'patients':
+        const filteredPatients = patients.filter(p => {
+          const q = globalSearch.toLowerCase().trim();
+          if (!q) return true;
+          return (
+            p.name.toLowerCase().includes(q) ||
+            p.mrn.toLowerCase().includes(q) ||
+            p.nik.includes(q)
+          );
+        });
+        return (
+          <div className="space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Manajemen Pasien</h1>
+                <p className="text-sm text-slate-500 dark:text-slate-400">
+                  Indeks Master Pasien (MRN unik per tenant) dengan deteksi otomatis potensi duplikasi.
+                </p>
+              </div>
+              <button
+                onClick={() => setPatientModalOpen(true)}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-blue-600 text-white text-xs font-semibold shadow-md shadow-blue-600/20 hover:bg-blue-700 transition"
+              >
+                <Plus className="w-4 h-4" /> Pasien Baru
+              </button>
+            </div>
+
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden">
+              <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                <span className="text-xs font-semibold text-slate-500">
+                  Menampilkan {filteredPatients.length} dari {patients.length} pasien terdaftar
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-[11px] text-emerald-600 bg-emerald-50 dark:bg-emerald-900/30 px-2.5 py-1 rounded-full font-medium">
+                  <ShieldCheck className="w-3.5 h-3.5" /> Tenant RLS Isolation Active
+                </span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="text-[11px] uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800">
+                      <th className="py-3 px-4">No. Rekam Medis (MRN)</th>
+                      <th className="py-3 px-4">Nama & NIK</th>
+                      <th className="py-3 px-4">Gender / Usia</th>
+                      <th className="py-3 px-4">Kontak & Alamat</th>
+                      <th className="py-3 px-4">Alergi</th>
+                      <th className="py-3 px-4">Kunjungan Terakhir</th>
+                      <th className="py-3 px-4 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {filteredPatients.map(p => (
+                      <tr key={p.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                        <td className="py-3.5 px-4 font-mono font-semibold text-blue-600 dark:text-blue-400">{p.mrn}</td>
+                        <td className="py-3.5 px-4">
+                          <p className="font-semibold text-slate-800 dark:text-slate-100">{p.name}</p>
+                          <p className="text-[11px] text-slate-400 font-mono">NIK: {p.nik}</p>
+                        </td>
+                        <td className="py-3.5 px-4 text-slate-600 dark:text-slate-300">
+                          {p.gender} • {p.age} thn
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <p className="text-slate-700 dark:text-slate-200">{p.phone}</p>
+                          <p className="text-[11px] text-slate-400 truncate max-w-[200px]">{p.address}</p>
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${p.allergies !== 'Tidak ada' ? 'bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800'}`}>
+                            {p.allergies}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 text-slate-500">{p.lastVisit}</td>
+                        <td className="py-3.5 px-4 text-right">
+                          <button
+                            onClick={() => {
+                              setRegForm(prev => ({ ...prev, patientId: p.id }));
+                              setActiveMenu('registration');
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 font-semibold hover:bg-blue-100 transition"
+                          >
+                            Daftarkan Poli
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        );
+
+      // ----------------------------------------------------------------------
+      // 3. PENDAFTARAN & ANTREAN RAWAT JALAN (FR-007 & FR-008)
+      // ----------------------------------------------------------------------
+      case 'registration':
+        return (
+          <div className="space-y-6">
+            <div>
+              <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Pendaftaran & Antrean Rawat Jalan</h1>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Registrasi kunjungan poliklinik dan manajemen pemanggilan antrean real-time.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              {/* Form Registrasi Kunjungan */}
+              <form
+                onSubmit={handleCreateVisit}
+                className="lg:col-span-4 bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-100 dark:border-slate-800 shadow-sm space-y-4 h-fit"
+              >
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Plus className="w-4 h-4 text-blue-600" /> Buat Kunjungan Baru
+                </h2>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Pilih Pasien (MRN)</label>
+                  <select
+                    value={regForm.patientId}
+                    onChange={(e) => setRegForm({ ...regForm, patientId: e.target.value })}
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
+                  >
+                    {patients.map(p => (
+                      <option key={p.id} value={p.id}>{p.mrn} — {p.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Poliklinik Tujuan</label>
+                  <select
+                    value={regForm.poli}
+                    onChange={(e) => setRegForm({ ...regForm, poli: e.target.value })}
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
+                  >
+                    <option>Poli Umum</option>
+                    <option>Poli Penyakit Dalam</option>
+                    <option>Poli Jantung</option>
+                    <option>Poli Anak</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Dokter Pemeriksa</label>
+                  <select
+                    value={regForm.doctor}
+                    onChange={(e) => setRegForm({ ...regForm, doctor: e.target.value })}
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
+                  >
+                    {doctors.map(d => (
+                      <option key={d.id} value={d.name}>{d.name} ({d.specialty})</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Keluhan Awal</label>
+                  <textarea
+                    rows={3}
+                    value={regForm.complaint}
+                    onChange={(e) => setRegForm({ ...regForm, complaint: e.target.value })}
+                    placeholder="Contoh: Demam 2 hari, pusing..."
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="w-full py-2.5 rounded-xl bg-blue-600 text-white text-xs font-semibold shadow-md shadow-blue-600/20 hover:bg-blue-700 transition"
+                >
+                  Terbitkan Nomor Antrean
+                </button>
+              </form>
+
+              {/* Papan Antrean */}
+              <div className="lg:col-span-8 bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-100 dark:border-slate-800 shadow-sm space-y-3">
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-white mb-2">Daftar Antrean Aktif Hari Ini</h2>
+                {visits.map(v => (
+                  <div
+                    key={v.id}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800"
+                  >
+                    <div className="flex items-center gap-3.5">
+                      <div className="w-12 h-12 rounded-xl bg-blue-600 text-white font-bold flex items-center justify-center text-sm shadow-sm">
+                        {v.queueNo}
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-semibold text-slate-900 dark:text-white">{v.patientName}</span>
+                          <VisitStatusBadge status={v.status} />
+                        </div>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          {v.mrn} • {v.poli} • {v.doctor}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {v.status === 'REGISTERED' && (
+                        <button
+                          onClick={() => updateVisitStatus(v.id, 'WAITING')}
+                          className="px-3 py-1.5 rounded-lg bg-amber-500 text-white text-xs font-semibold hover:bg-amber-600 transition"
+                        >
+                          Panggil Triage
+                        </button>
+                      )}
+                      {v.status === 'WAITING' && (
+                        <button
+                          onClick={() => updateVisitStatus(v.id, 'IN_SERVICE')}
+                          className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition"
+                        >
+                          Masuk Poli
+                        </button>
+                      )}
+                      <button
+                        onClick={() => {
+                          setSelectedVisitId(v.id);
+                          setActiveMenu('clinical');
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-50 transition"
+                      >
+                        Buka Klinis
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        );
+
+      // ----------------------------------------------------------------------
+      // 4. KLINIS & RME (DOCTOR WORKLIST, TANDA VITAL, SOAP & FINALISASI SHA-256)
+      // ----------------------------------------------------------------------
+      case 'clinical':
+        const isLocked = selectedVisit.trustVerified;
+        return (
+          <div className="space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Pelayanan Klinis & Rekam Medis Elektronik</h1>
+                <p className="text-sm text-slate-500 dark:text-slate-400">
+                  Doctor Worklist, pemeriksaan awal tanda vital, catatan SOAP, serta finalisasi RME terverifikasi SHA-256.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {!isLocked ? (
+                  <button
+                    onClick={() => setFinalizeModalOpen(true)}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-blue-600 text-white text-xs font-semibold shadow-md shadow-blue-600/20 hover:bg-blue-700 transition"
+                  >
+                    <ShieldCheck className="w-4 h-4" /> Finalisasi RME
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => setAddendumModalOpen(true)}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold hover:opacity-90 transition"
+                  >
+                    <FilePlus2 className="w-4 h-4" /> Tambah Addendum
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              {/* Doctor Worklist */}
+              <div className="lg:col-span-4 bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-100 dark:border-slate-800 shadow-sm space-y-2.5 h-fit">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 px-1 mb-2">
+                  Doctor Worklist ({visits.length})
+                </h2>
+                {visits.map(v => {
+                  const isActive = v.id === selectedVisit.id;
+                  return (
+                    <button
+                      key={v.id}
+                      onClick={() => setSelectedVisitId(v.id)}
+                      className={`w-full text-left p-3.5 rounded-xl border transition ${
+                        isActive
+                          ? 'bg-blue-50/80 dark:bg-blue-900/30 border-blue-200 dark:border-blue-800'
+                          : 'bg-slate-50/50 dark:bg-slate-800/40 border-transparent hover:bg-slate-100/70 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-xs font-bold text-blue-600 dark:text-blue-400">{v.queueNo} • {v.mrn}</span>
+                        <VisitStatusBadge status={v.status} />
+                      </div>
+                      <p className="text-sm font-semibold text-slate-900 dark:text-white">{v.patientName}</p>
+                      <p className="text-[11px] text-slate-500 truncate">{v.poli} • {v.complaint}</p>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Panel Pemeriksaan & SOAP */}
+              <div className="lg:col-span-8 space-y-4">
+                {/* Banner Status RME & Digital Trust */}
+                <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-100 dark:border-slate-800 shadow-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-base font-semibold text-slate-900 dark:text-white">{selectedVisit.patientName}</h3>
+                        <span className="text-xs font-mono text-slate-400">({selectedVisit.mrn})</span>
+                      </div>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Kunjungan {selectedVisit.id} • {selectedVisit.doctor} • {selectedVisit.poli}
+                      </p>
+                    </div>
+                    {isLocked ? (
+                      <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
+                        <Lock className="w-3.5 h-3.5" /> RME Final ({selectedVisit.docVersion}) • Immutable
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 text-xs font-semibold">
+                        <Clock className="w-3.5 h-3.5" /> Draft (Dapat Diedit)
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Metadata Integritas Jika Sudah Final */}
+                  {isLocked && (
+                    <div className="mt-4 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                          <ShieldCheck className="w-4 h-4" /> Disegel oleh Healthcare Digital Trust • {selectedVisit.finalizedAt}
+                        </div>
+                        <p className="text-[11px] font-mono text-slate-500 truncate">
+                          SHA-256: {selectedVisit.sha256}
+                        </p>
+                        <p className="text-[11px] font-mono text-blue-600 dark:text-blue-400">
+                          QR Token: {selectedVisit.qrToken}
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => {
+                          setVerifyTokenInput(selectedVisit.qrToken);
+                          handleVerifyToken(selectedVisit.qrToken);
+                          setActiveMenu('digital-trust');
+                        }}
+                        className="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold shrink-0 hover:bg-emerald-700 transition inline-flex items-center gap-1.5"
+                      >
+                        <QrCode className="w-3.5 h-3.5" /> Cek Portal QR
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Pemeriksaan Awal: Tanda Vital (FR-009) */}
+                  <div className="mt-5">
+                    <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">
+                      Pemeriksaan Awal (Tanda Vital)
+                    </h4>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      {[
+                        { key: 'bp', label: 'Tekanan Darah', unit: 'mmHg' },
+                        { key: 'hr', label: 'Denyut Nadi', unit: 'x/mnt' },
+                        { key: 'temp', label: 'Suhu Tubuh', unit: '°C' },
+                        { key: 'spo2', label: 'Saturasi O2', unit: '%' }
+                      ].map(vt => (
+                        <div key={vt.key} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700">
+                          <label className="text-[11px] text-slate-400 block mb-1">{vt.label}</label>
+                          <div className="flex items-baseline gap-1">
+                            <input
+                              type="text"
+                              disabled={isLocked}
+                              value={selectedVisit.vitals[vt.key]}
+                              onChange={(e) => updateSelectedVisitField('vitals', vt.key, e.target.value)}
+                              className="w-full bg-transparent text-base font-semibold text-slate-900 dark:text-white focus:outline-none disabled:opacity-75"
+                            />
+                            <span className="text-[11px] text-slate-400 shrink-0">{vt.unit}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Catatan SOAP (FR-011) */}
+                  <div className="mt-5 space-y-3.5">
+                    <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                      Catatan Klinis SOAP
+                    </h4>
+                    {[
+                      { key: 'subjective', label: 'S — Subjective (Keluhan & Riwayat)', rows: 2 },
+                      { key: 'objective', label: 'O — Objective (Pemeriksaan Fisik & Penunjang)', rows: 2 },
+                      { key: 'assessment', label: 'A — Assessment (Diagnosis Utama & Kode ICD-10)', rows: 2 },
+                      { key: 'plan', label: 'P — Plan (Rencana Terapi, Tindakan & Edukasi)', rows: 2 }
+                    ].map(field => (
+                      <div key={field.key}>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          {field.label}
+                        </label>
+                        <textarea
+                          rows={field.rows}
+                          disabled={isLocked}
+                          value={selectedVisit.soap[field.key]}
+                          onChange={(e) => updateSelectedVisitField('soap', field.key, e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/30 disabled:opacity-75"
+                        />
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Daftar Addendum (Jika Ada) */}
+                  {selectedVisit.addendums.length > 0 && (
+                    <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                      <h4 className="text-xs font-semibold uppercase tracking-wider text-blue-600">
+                        Histori Addendum ({selectedVisit.addendums.length})
+                      </h4>
+                      {selectedVisit.addendums.map(add => (
+                        <div key={add.id} className="p-3 rounded-xl bg-blue-50/60 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-800 text-xs">
+                          <div className="flex justify-between text-[11px] text-slate-500 mb-1">
+                            <span className="font-semibold text-blue-700 dark:text-blue-300">{add.author}</span>
+                            <span>{add.timestamp}</span>
+                          </div>
+                          <p className="text-slate-700 dark:text-slate-200">{add.note}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+
+      // ----------------------------------------------------------------------
+      // 5. VERIFIKASI & DIGITAL TRUST PORTAL (FR-022 & FR-023)
+      // ----------------------------------------------------------------------
+      case 'digital-trust':
+        const finalizedDocs = visits.filter(v => v.trustVerified);
+        return (
+          <div className="space-y-6">
+            <div>
+              <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">
+                Verifikasi & Healthcare Digital Trust
+              </h1>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Portal verifikasi integritas dokumen SHA-256 & QR Token tanpa membocorkan isi klinis sensitif (Sesuai FR-023).
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              {/* Portal Input Verifikasi */}
+              <div className="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-100 dark:border-slate-800 shadow-sm space-y-5">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-md shadow-blue-600/20">
+                    <QrCode className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-semibold text-slate-900 dark:text-white">Portal Verifikasi Dokumen Publik</h2>
+                    <p className="text-xs text-slate-400">Masukkan Token QR dari dokumen resmi RS Harapan Sehat</p>
+                  </div>
+                </div>
+
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={verifyTokenInput}
+                    onChange={(e) => setVerifyTokenInput(e.target.value)}
+                    placeholder="Contoh: MED-QR-891A-9F2C"
+                    className="flex-1 px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                  />
+                  <button
+                    onClick={() => handleVerifyToken()}
+                    className="px-5 py-3 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition shadow-md shadow-blue-600/20"
+                  >
+                    Verifikasi
+                  </button>
+                </div>
+
+                {/* Hasil Verifikasi */}
+                {verifiedResult && (
+                  verifiedResult.status === 'MATCH' ? (
+                    <div className="p-5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-bold text-sm">
+                          <CheckCircle2 className="w-5 h-5" /> STATUS INTEGRITAS: MATCH (TERVERIFIKASI)
+                        </div>
+                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-600 text-white">
+                          SHA-256 VALID
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-2 border-t border-emerald-200/70 dark:border-emerald-800">
+                        <div>
+                          <span className="text-slate-400 block">Jenis Dokumen</span>
+                          <span className="font-semibold text-slate-800 dark:text-slate-100">{verifiedResult.docType}</span>
+                        </div>
+                        <div>
+                          <span className="text-slate-400 block">Institusi Penerbit</span>
+                          <span className="font-semibold text-slate-800 dark:text-slate-100">{verifiedResult.issuer}</span>
+                        </div>
+                        <div>
+                          <span className="text-slate-400 block">Waktu Finalisasi</span>
+                          <span className="font-semibold text-slate-800 dark:text-slate-100">{verifiedResult.finalizedAt}</span>
+                        </div>
+                        <div>
+                          <span className="text-slate-400 block">Versi Dokumen</span>
+                          <span className="font-semibold text-slate-800 dark:text-slate-100">{verifiedResult.version}</span>
+                        </div>
+                      </div>
+                      <div className="p-3 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-emerald-100 dark:border-emerald-900 text-[11px] font-mono break-all text-slate-600 dark:text-slate-300">
+                        <span className="text-slate-400 block mb-0.5 font-sans">SHA-256 Digest:</span>
+                        {verifiedResult.sha256}
+                      </div>
+                      <p className="text-[11px] text-emerald-700/80 dark:text-emerald-300/80 flex items-center gap-1.5">
+                        <Lock className="w-3.5 h-3.5 shrink-0" />
+                        Privasi Terlindungi (UU PDP): Isi klinis & identitas medis pasien tidak ditampilkan pada portal verifikasi publik.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="p-5 rounded-2xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 flex items-center gap-3 text-red-700 dark:text-red-300 text-xs">
+                      <ShieldAlert className="w-6 h-6 shrink-0" />
+                      <div>
+                        <p className="font-bold text-sm">STATUS: MISMATCH / TOKEN TIDAK DITEMUKAN</p>
+                        <p>Token "{verifiedResult.token}" tidak terdaftar atau dokumen telah dicabut.</p>
+                      </div>
+                    </div>
+                  )
+                )}
+              </div>
+
+              {/* Daftar Dokumen Final di Repositori */}
+              <div className="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-100 dark:border-slate-800 shadow-sm space-y-3">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Repositori Dokumen Final ({finalizedDocs.length})
+                </h3>
+                <p className="text-xs text-slate-400">Klik dokumen di bawah untuk menguji verifikasi token QR secara langsung.</p>
+                <div className="space-y-2.5 pt-1">
+                  {finalizedDocs.map(doc => (
+                    <button
+                      key={doc.id}
+                      onClick={() => {
+                        setVerifyTokenInput(doc.qrToken);
+                        handleVerifyToken(doc.qrToken);
+                      }}
+                      className="w-full text-left p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 hover:bg-blue-50/70 dark:hover:bg-blue-900/20 border border-slate-100 dark:border-slate-700 transition"
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="font-mono text-xs font-bold text-blue-600 dark:text-blue-400">{doc.qrToken}</span>
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
+                          {doc.docVersion}
+                        </span>
+                      </div>
+                      <p className="text-xs font-semibold text-slate-800 dark:text-slate-100">RME {doc.id} • {doc.poli}</p>
+                      <p className="text-[11px] text-slate-400 mt-0.5">Finalisasi: {doc.finalizedAt}</p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+
+      // ----------------------------------------------------------------------
+      // 6. FARMASI (E-RESEP & INVENTARIS OBAT - FR-014 s/d FR-016)
+      // ----------------------------------------------------------------------
+      case 'pharmacy':
+        return (
+          <div className="space-y-6">
+            <div>
+              <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Farmasi (E-Resep & Dispensing)</h1>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Verifikasi resep elektronik dokter dan pengurangan stok obat secara atomik.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              {/* Daftar E-Resep */}
+              <div className="lg:col-span-6 space-y-3">
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Antrean Resep Elektronik</h2>
+                {prescriptions.map(rx => (
+                  <div key={rx.id} className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-100 dark:border-slate-800 shadow-sm space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <span className="text-xs font-mono font-bold text-blue-600">{rx.id}</span>
+                        <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{rx.patientName} ({rx.mrn})</h3>
+                        <p className="text-[11px] text-slate-400">{rx.doctor} • {rx.date}</p>
+                      </div>
+                      <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${
+                        rx.status === 'SELESAI_DISPENSING'
+                          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
+                          : 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
+                      }`}>
+                        {rx.status === 'SELESAI_DISPENSING' ? 'Selesai Dispensing' : 'Menunggu Verifikasi'}
+                      </span>
+                    </div>
+                    <div className="space-y-1.5 bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl text-xs">
+                      {rx.items.map((item, idx) => (
+                        <div key={idx} className="flex justify-between">
+                          <span className="font-medium text-slate-700 dark:text-slate-200">{item.name} ({item.dosage})</span>
+                          <span className="font-bold text-slate-900 dark:text-white">x{item.qty}</span>
+                        </div>
+                      ))}
+                    </div>
+                    {rx.status !== 'SELESAI_DISPENSING' && (
+                      <button
+                        onClick={() => handleDispensePrescription(rx.id)}
+                        className="w-full py-2.5 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition"
+                      >
+                        Verifikasi & Serahkan Obat (Potong Stok)
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {/* Master Stok Obat */}
+              <div className="lg:col-span-6 bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-100 dark:border-slate-800 shadow-sm h-fit">
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-white mb-4">Inventaris & Stok Obat</h2>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="text-[11px] text-slate-400 border-b border-slate-100 dark:border-slate-800">
+                        <th className="py-2">Obat</th>
+                        <th className="py-2">Kategori</th>
+                        <th className="py-2">Stok</th>
+                        <th className="py-2 text-right">Harga</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {medicines.map(m => (
+                        <tr key={m.id}>
+                          <td className="py-3">
+                            <p className="font-semibold text-slate-800 dark:text-slate-100">{m.name}</p>
+                            <p className="text-[10px] font-mono text-slate-400">{m.code}</p>
+                          </td>
+                          <td className="py-3 text-slate-500">{m.category}</td>
+                          <td className="py-3">
+                            <span className={`font-bold px-2 py-0.5 rounded-full ${m.stock < m.minStock ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'}`}>
+                              {m.stock} {m.unit}
+                            </span>
+                          </td>
+                          <td className="py-3 text-right font-medium">Rp {m.price.toLocaleString('id-ID')}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+
+      // ----------------------------------------------------------------------
+      // 7. LABORATORIUM (ORDER & VALIDASI HASIL - FR-017 & FR-018)
+      // ----------------------------------------------------------------------
+      case 'laboratory':
+        return (
+          <div className="space-y-6">
+            <div>
+              <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Laboratorium Klinis</h1>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Pengelolaan order pemeriksaan laboratorium, input hasil, penandaan flag abnormal, dan validasi.
+              </p>
+            </div>
+
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="text-[11px] uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800">
+                      <th className="py-3.5 px-4">ID Order</th>
+                      <th className="py-3.5 px-4">Pasien</th>
+                      <th className="py-3.5 px-4">Pemeriksaan</th>
+                      <th className="py-3.5 px-4">Nilai Referensi</th>
+                      <th className="py-3.5 px-4">Hasil</th>
+                      <th className="py-3.5 px-4">Status</th>
+                      <th className="py-3.5 px-4 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {labOrders.map(order => (
+                      <tr key={order.id}>
+                        <td className="py-4 px-4 font-mono font-bold text-blue-600">{order.id}</td>
+                        <td className="py-4 px-4">
+                          <p className="font-semibold text-slate-800 dark:text-slate-100">{order.patientName}</p>
+                          <p className="text-[11px] text-slate-400">{order.mrn} • {order.doctor}</p>
+                        </td>
+                        <td className="py-4 px-4 font-medium text-slate-700 dark:text-slate-200">{order.testName}</td>
+                        <td className="py-4 px-4 text-slate-500">{order.refRange} {order.unit}</td>
+                        <td className="py-4 px-4">
+                          {editingLabId === order.id ? (
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="text"
+                                value={labResultInput}
+                                onChange={(e) => setLabResultInput(e.target.value)}
+                                placeholder="misal 6.8"
+                                className="w-20 px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-xs"
+                              />
+                              <button
+                                onClick={() => handleValidateLab(order.id)}
+                                className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold"
+                              >
+                                Validasi
+                              </button>
+                            </div>
+                          ) : order.resultValue ? (
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-bold text-slate-900 dark:text-white">{order.resultValue} {order.unit}</span>
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                order.abnormalFlag === 'TINGGI' ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-700'
+                              }`}>
+                                {order.abnormalFlag}
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="text-slate-400 italic">Belum diinput</span>
+                          )}
+                        </td>
+                        <td className="py-4 px-4">
+                          <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${
+                            order.status === 'TERVALIDASI'
+                              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
+                              : 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
+                          }`}>
+                            {order.status === 'TERVALIDASI' ? 'Tervalidasi' : 'Menunggu Hasil'}
+                          </span>
+                        </td>
+                        <td className="py-4 px-4 text-right">
+                          {order.status !== 'TERVALIDASI' ? (
+                            <button
+                              onClick={() => {
+                                setEditingLabId(order.id);
+                                setLabResultInput('6.8');
+                              }}
+                              className="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700 transition"
+                            >
+                              Input Hasil
+                            </button>
+                          ) : (
+                            <span className="text-slate-400 inline-flex items-center gap-1"><Lock className="w-3 h-3" /> Final</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        );
+
+      // ----------------------------------------------------------------------
+      // 8. KASIR & TAGIHAN (BILLING & PAYMENT - FR-019 & FR-020)
+      // ----------------------------------------------------------------------
+      case 'billing':
+        return (
+          <div className="space-y-6">
+            <div>
+              <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Kasir & Tagihan Rawat Jalan</h1>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Snapshot invoice layanan terintegrasi (pendaftaran, konsultasi, lab, farmasi) & pencatatan pembayaran.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              {invoices.map(inv => (
+                <div key={inv.id} className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-100 dark:border-slate-800 shadow-sm space-y-4">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <span className="font-mono text-xs font-bold text-blue-600">{inv.id}</span>
+                      <h3 className="text-base font-semibold text-slate-900 dark:text-white mt-0.5">{inv.patientName}</h3>
+                      <p className="text-xs text-slate-400">{inv.mrn} • Kunjungan {inv.visitId} • {inv.date}</p>
+                    </div>
+                    <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
+                      inv.status === 'LUNAS'
+                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
+                        : 'bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-300'
+                    }`}>
+                      {inv.status === 'LUNAS' ? `LUNAS (${inv.method})` : 'BELUM BAYAR'}
+                    </span>
+                  </div>
+
+                  <div className="space-y-2 py-3 border-y border-slate-100 dark:border-slate-800 text-xs">
+                    {inv.items.map((it, idx) => (
+                      <div key={idx} className="flex justify-between">
+                        <span className="text-slate-600 dark:text-slate-300">{it.label}</span>
+                        <span className="font-medium text-slate-800 dark:text-slate-100">Rp {it.amount.toLocaleString('id-ID')}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-slate-500">Total Tagihan</span>
+                    <span className="text-xl font-bold text-slate-900 dark:text-white">
+                      Rp {inv.total.toLocaleString('id-ID')}
+                    </span>
+                  </div>
+
+                  {inv.status !== 'LUNAS' ? (
+                    <div className="grid grid-cols-2 gap-2.5 pt-1">
+                      <button
+                        onClick={() => handlePayInvoice(inv.id, 'Tunai')}
+                        className="py-2.5 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition"
+                      >
+                        Bayar Tunai
+                      </button>
+                      <button
+                        onClick={() => handlePayInvoice(inv.id, 'QRIS / Transfer')}
+                        className="py-2.5 rounded-xl bg-slate-900 dark:bg-slate-700 text-white text-xs font-semibold hover:opacity-90 transition"
+                      >
+                        Bayar Non-Tunai
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => showToast(`Bukti pembayaran ${inv.id} siap dicetak.`, 'info')}
+                      className="w-full py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 transition inline-flex items-center justify-center gap-2"
+                    >
+                      <Printer className="w-4 h-4" /> Cetak Bukti Pembayaran
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+
+      // ----------------------------------------------------------------------
+      // 9. AUDIT TRAIL (IMMUTABLE LOG - FR-027)
+      // ----------------------------------------------------------------------
+      case 'audit':
+        return (
+          <div className="space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Audit Trail & Kepatuhan</h1>
+                <p className="text-sm text-slate-500 dark:text-slate-400">
+                  Catatan aktivitas kritis yang bersifat append-only (tidak dapat diubah pengguna operasional).
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900 dark:bg-slate-800 text-white text-xs font-medium">
+                <Lock className="w-3.5 h-3.5 text-emerald-400" /> Immutable Log Active
+              </span>
+            </div>
+
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="text-[11px] uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800">
+                      <th className="py-3.5 px-4">Waktu</th>
+                      <th className="py-3.5 px-4">Aktor & Role</th>
+                      <th className="py-3.5 px-4">Aksi</th>
+                      <th className="py-3.5 px-4">Resource</th>
+                      <th className="py-3.5 px-4">Metadata Aman</th>
+                      <th className="py-3.5 px-4">IP</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {auditLogs.map(log => (
+                      <tr key={log.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                        <td className="py-3.5 px-4 font-mono text-[11px] text-slate-500 whitespace-nowrap">{log.timestamp}</td>
+                        <td className="py-3.5 px-4">
+                          <p className="font-semibold text-slate-800 dark:text-slate-100">{log.actor}</p>
+                          <p className="text-[11px] text-slate-400">{log.role}</p>
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <span className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 font-mono text-[11px] font-semibold">
+                            {log.action}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 font-medium text-slate-700 dark:text-slate-200">{log.resource}</td>
+                        <td className="py-3.5 px-4 text-slate-500">{log.detail}</td>
+                        <td className="py-3.5 px-4 font-mono text-[11px] text-slate-400">{log.ip}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        );
+
+      // ----------------------------------------------------------------------
+      // 10. DOKTER & MASTER DATA (FR-004)
+      // ----------------------------------------------------------------------
+      case 'master-data':
+        return (
+          <div className="space-y-6">
+            <div>
+              <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Dokter & Master Data Rumah Sakit</h1>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Pengelolaan data master dokter, poliklinik, kode diagnosis ICD-10, dan tarif layanan tenant.
+              </p>
+            </div>
+
+            <div className="flex gap-2">
+              {[
+                { id: 'dokter', label: 'Dokter & Jadwal' },
+                { id: 'poli', label: 'Poliklinik' },
+                { id: 'icd', label: 'Diagnosis ICD-10' }
+              ].map(t => (
+                <button
+                  key={t.id}
+                  onClick={() => setMasterTab(t.id)}
+                  className={`px-4 py-2 rounded-full text-xs font-semibold transition ${
+                    masterTab === t.id
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            {masterTab === 'dokter' && (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {doctors.map(doc => (
+                  <div key={doc.id} className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-100 dark:border-slate-800 shadow-sm space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${doc.color} text-white font-bold flex items-center justify-center`}>
+                        {doc.initials}
+                      </div>
+                      <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${
+                        doc.status === 'Tersedia' ? 'bg-emerald-50 text-emerald-700' : doc.status === 'Sedang Periksa' ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-500'
+                      }`}>
+                        {doc.status}
+                      </span>
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{doc.name}</h3>
+                      <p className="text-xs text-slate-500">{doc.qualification}</p>
+                    </div>
+                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 flex justify-between">
+                      <span>{doc.schedule}</span>
+                      <span className="font-semibold text-blue-600">{doc.patientsToday} pasien</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {masterTab === 'poli' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {[
+                  { code: 'POL-UMU', name: 'Poli Umum', room: 'Lt. 1 Ruang 101', doctors: 3, tarif: 'Rp 100.000' },
+                  { code: 'POL-INT', name: 'Poli Penyakit Dalam', room: 'Lt. 2 Ruang 204', doctors: 2, tarif: 'Rp 225.000' },
+                  { code: 'POL-JTG', name: 'Poli Jantung', room: 'Lt. 2 Ruang 208', doctors: 2, tarif: 'Rp 250.000' },
+                  { code: 'POL-ANK', name: 'Poli Anak', room: 'Lt. 1 Ruang 105', doctors: 2, tarif: 'Rp 200.000' }
+                ].map(p => (
+                  <div key={p.code} className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-100 dark:border-slate-800 shadow-sm">
+                    <span className="font-mono text-[11px] font-bold text-blue-600">{p.code}</span>
+                    <h3 className="text-base font-semibold text-slate-900 dark:text-white mt-1">{p.name}</h3>
+                    <p className="text-xs text-slate-400 mt-1">{p.room}</p>
+                    <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-between text-xs">
+                      <span className="text-slate-500">{p.doctors} Dokter</span>
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">{p.tarif}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {masterTab === 'icd' && (
+              <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-100 dark:border-slate-800 shadow-sm">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="text-[11px] text-slate-400 border-b border-slate-100 dark:border-slate-800">
+                      <th className="py-2.5">Kode ICD-10</th>
+                      <th className="py-2.5">Deskripsi Diagnosis</th>
+                      <th className="py-2.5">Kategori</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {[
+                      { code: 'I10', desc: 'Essential (primary) hypertension', cat: 'Kardiovaskular' },
+                      { code: 'E11.9', desc: 'Type 2 diabetes mellitus without complications', cat: 'Endokrin' },
+                      { code: 'J06.9', desc: 'Acute upper respiratory infection, unspecified', cat: 'Respirasi' },
+                      { code: 'K29.7', desc: 'Gastritis, unspecified', cat: 'Digestif' },
+                      { code: 'I25.1', desc: 'Atherosclerotic heart disease of native coronary artery', cat: 'Kardiovaskular' }
+                    ].map(c => (
+                      <tr key={c.code}>
+                        <td className="py-3 font-mono font-bold text-blue-600">{c.code}</td>
+                        <td className="py-3 text-slate-800 dark:text-slate-100">{c.desc}</td>
+                        <td className="py-3 text-slate-500">{c.cat}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        );
+
+      // ----------------------------------------------------------------------
+      // 11. INTEGRASI SATUSEHAT (FHIR R4 ADAPTER - FR-029 & FR-030)
+      // ----------------------------------------------------------------------
+      case 'satusehat':
+        return (
+          <div className="space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Integrasi SATUSEHAT (FHIR R4)</h1>
+                <p className="text-sm text-slate-500 dark:text-slate-400">
+                  Pemetaan resource FHIR prioritas dan monitoring koneksi sandbox Kemenkes RI.
+                </p>
+              </div>
+              <button
+                onClick={() => {
+                  addAuditLog('SATUSEHAT_SYNC', 'FHIR Sandbox', 'Sinkronisasi manual resource prioritas berhasil');
+                  showToast('Sinkronisasi FHIR SATUSEHAT Sandbox berhasil dijalankan.');
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition"
+              >
+                <RefreshCw className="w-3.5 h-3.5" /> Sinkronisasi Sekarang
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-100 dark:border-slate-800 shadow-sm">
+                <span className="text-xs text-slate-400">Status Lingkungan</span>
+                <div className="flex items-center gap-2 mt-1">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                  <span className="text-base font-semibold text-slate-900 dark:text-white">Sandbox Connected</span>
+                </div>
+                <p className="text-[11px] text-slate-400 mt-1">Org ID: 100028910-RS-HS</p>
+              </div>
+              <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-100 dark:border-slate-800 shadow-sm">
+                <span className="text-xs text-slate-400">Resource Tersinkronisasi</span>
+                <p className="text-2xl font-bold text-slate-900 dark:text-white mt-1">1.428</p>
+                <p className="text-[11px] text-emerald-600 mt-1">99.2% sukses tanpa retry</p>
+              </div>
+              <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-100 dark:border-slate-800 shadow-sm">
+                <span className="text-xs text-slate-400">Antrean Retry</span>
+                <p className="text-2xl font-bold text-slate-900 dark:text-white mt-1">0</p>
+                <p className="text-[11px] text-slate-400 mt-1">Semua transaksi internal aman</p>
+              </div>
+            </div>
+
+            <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-100 dark:border-slate-800 shadow-sm">
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-white mb-4">Pemetaan Resource FHIR Prioritas</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                {[
+                  { res: 'Patient', desc: 'Mapping MRN & IHS Number', status: 'Aktif' },
+                  { res: 'Practitioner', desc: 'Mapping Dokter & STR/SIP', status: 'Aktif' },
+                  { res: 'Organization', desc: 'Struktur RS & Poliklinik', status: 'Aktif' },
+                  { res: 'Encounter', desc: 'Kunjungan Rawat Jalan', status: 'Aktif' },
+                  { res: 'Condition', desc: 'Diagnosis ICD-10', status: 'Aktif' },
+                  { res: 'Observation', desc: 'Tanda Vital & Hasil Lab', status: 'Aktif' }
+                ].map(item => (
+                  <div key={item.res} className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between">
+                    <div>
+                      <p className="font-mono font-bold text-blue-600 dark:text-blue-400">{item.res}</p>
+                      <p className="text-[11px] text-slate-500">{item.desc}</p>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-semibold">
+                      {item.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        );
+
+      // ----------------------------------------------------------------------
+      // 12. PENGATURAN & ROLE RBAC (FR-001 & FR-003)
+      // ----------------------------------------------------------------------
+      case 'settings':
+        return (
+          <div className="space-y-6">
+            <div>
+              <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Pengaturan Tenant & Hak Akses (RBAC)</h1>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Konfigurasi isolasi tenant multi-rumah sakit dan matriks izin berbasis peran.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              <div className="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-100 dark:border-slate-800 shadow-sm space-y-4">
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Profil Tenant Rumah Sakit</h2>
+                <div className="space-y-3 text-xs">
+                  <div>
+                    <label className="text-slate-400 block mb-1">Nama Institusi</label>
+                    <input type="text" defaultValue="RS Harapan Sehat" className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+                  </div>
+                  <div>
+                    <label className="text-slate-400 block mb-1">Tenant ID (PostgreSQL RLS)</label>
+                    <input type="text" disabled value="TEN-HS-2026-001" className="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 font-mono text-slate-500" />
+                  </div>
+                  <div>
+                    <label className="text-slate-400 block mb-1">Kebijakan Retensi Audit Trail</label>
+                    <select defaultValue="5 Tahun (Permenkes 24/2022)" className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                      <option>5 Tahun (Permenkes 24/2022)</option>
+                      <option>10 Tahun</option>
+                    </select>
+                  </div>
+                  <button
+                    onClick={() => showToast('Konfigurasi tenant berhasil disimpan.')}
+                    className="w-full py-2.5 rounded-xl bg-blue-600 text-white font-semibold hover:bg-blue-700 transition"
+                  >
+                    Simpan Perubahan
+                  </button>
+                </div>
+              </div>
+
+              <div className="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-100 dark:border-slate-800 shadow-sm">
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-white mb-4">Matriks Role-Based Access Control (RBAC)</h2>
+                <div className="space-y-2.5">
+                  {Object.values(ROLES_CONFIG).map(r => (
+                    <div key={r.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs">
+                      <div>
+                        <p className="font-semibold text-slate-800 dark:text-slate-100">{r.label}</p>
+                        <p className="text-[11px] text-slate-400">{r.allowedMenus.length} modul diizinkan</p>
+                      </div>
+                      <button
+                        onClick={() => handleRoleChange(r.id)}
+                        className={`px-3 py-1.5 rounded-lg font-semibold transition ${
+                          activeRole === r.id
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-600 hover:bg-blue-50'
+                        }`}
+                      >
+                        {activeRole === r.id ? 'Role Aktif' : 'Simulasikan'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+
+      default:
+        return null;
+    }
+  };
+
+  // ============================================================================
+  // RENDER LAYOUT UTAMA (SIDEBAR + TOPBAR + KONTEN + MODALS)
+  // ============================================================================
+  return (
+    <div className={darkMode ? 'dark' : ''}>
+      <div className="min-h-screen bg-[#F8FAFC] dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans transition-colors duration-200 flex">
+        {/* Mobile Sidebar Overlay */}
+        {sidebarOpen && (
+          <div
+            onClick={() => setSidebarOpen(false)}
+            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-40 lg:hidden"
+          />
+        )}
+
+        {/* ==================== SIDEBAR KIRI ==================== */}
+        <aside
+          className={`fixed lg:sticky top-0 left-0 z-50 h-screen w-[264px] shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200/70 dark:border-slate-800 flex flex-col transition-transform duration-200 ${
+            sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+          }`}
+        >
+          {/* Logo Medcare & Multi-Tenant Badge */}
+          <div className="px-5 pt-5 pb-4 flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-md shadow-blue-600/25">
+                <Activity className="w-5 h-5" />
+              </div>
+              <div>
+                <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-white block leading-none">
+                  Medcare
+                </span>
+                <span className="text-[10px] font-medium text-slate-400 block mt-1">
+                  SIMRS SaaS • RS Harapan Sehat
+                </span>
+              </div>
+            </div>
+            <button onClick={() => setSidebarOpen(false)} className="lg:hidden p-1.5 text-slate-400">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          {/* Kolom Pencarian Sidebar + Badge ⌘K */}
+          <div className="px-4 pb-3">
+            <button
+              onClick={() => setQuickSearchOpen(true)}
+              className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700 text-xs text-slate-400 hover:border-blue-300 transition"
+            >
+              <span className="flex items-center gap-2">
+                <Search className="w-3.5 h-3.5" />
+                Cari pasien / menu...
+              </span>
+              <kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-[10px] font-semibold text-slate-500 dark:text-slate-300">
+                ⌘K
+              </kbd>
+            </button>
+          </div>
+
+          {/* Daftar Menu Role-Aware */}
+          <div className="flex-1 overflow-y-auto px-3 py-2 space-y-5">
+            {/* Menu Utama */}
+            <div>
+              <p className="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                Menu Utama
+              </p>
+              <nav className="space-y-1">
+                {mainMenuItems
+                  .filter(item => roleInfo.allowedMenus.includes(item.id))
+                  .map(item => {
+                    const Icon = item.icon;
+                    const active = activeMenu === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        onClick={() => {
+                          setActiveMenu(item.id);
+                          setSidebarOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition ${
+                          active
+                            ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-800/70 shadow-xs'
+                            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        <span className="flex items-center gap-3">
+                          <Icon className={`w-4 h-4 ${active ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400'}`} />
+                          {item.label}
+                        </span>
+                        {active && <ChevronRight className="w-3.5 h-3.5" />}
+                      </button>
+                    );
+                  })}
+              </nav>
+            </div>
+
+            {/* Menu Lainnya */}
+            {otherMenuItems.some(item => roleInfo.allowedMenus.includes(item.id)) && (
+              <div>
+                <p className="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  Menu Lainnya
+                </p>
+                <nav className="space-y-1">
+                  {otherMenuItems
+                    .filter(item => roleInfo.allowedMenus.includes(item.id))
+                    .map(item => {
+                      const Icon = item.icon;
+                      const active = activeMenu === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          onClick={() => {
+                            setActiveMenu(item.id);
+                            setSidebarOpen(false);
+                          }}
+                          className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition ${
+                            active
+                              ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-800/70'
+                              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white'
+                          }`}
+                        >
+                          <span className="flex items-center gap-3">
+                            <Icon className={`w-4 h-4 ${active ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400'}`} />
+                            {item.label}
+                          </span>
+                          {active && <ChevronRight className="w-3.5 h-3.5" />}
+                        </button>
+                      );
+                    })}
+                </nav>
+              </div>
+            )}
+          </div>
+
+          {/* Bagian Bawah Sidebar: Pemilih Role Demo (RBAC) & Tombol Keluar */}
+          <div className="p-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+            <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/60 dark:border-slate-700">
+              <label className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1 mb-1">
+                <UserCheck className="w-3 h-3 text-blue-600" /> Demo Role (RBAC)
+              </label>
+              <select
+                value={activeRole}
+                onChange={(e) => handleRoleChange(e.target.value)}
+                className="w-full bg-white dark:bg-slate-900 text-xs font-semibold text-slate-800 dark:text-slate-100 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 focus:outline-none"
+              >
+                {Object.values(ROLES_CONFIG).map(r => (
+                  <option key={r.id} value={r.id}>{r.label}</option>
+                ))}
+              </select>
+            </div>
+
+            <button
+              onClick={() => setLogoutModalOpen(true)}
+              className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-slate-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 transition"
+            >
+              <span className="flex items-center gap-2.5">
+                <LogOut className="w-4 h-4" /> Keluar
+              </span>
+              <ChevronDown className="w-3.5 h-3.5 -rotate-90" />
+            </button>
+          </div>
+        </aside>
+
+        {/* ==================== AREA KANAN (TOPBAR + KONTEN) ==================== */}
+        <div className="flex-1 flex flex-col min-w-0">
+          {/* TOPBAR */}
+          <header className="sticky top-0 z-30 h-16 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800 px-4 sm:px-6 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3 flex-1 max-w-md">
+              <button
+                onClick={() => setSidebarOpen(true)}
+                className="lg:hidden p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+              >
+                <Menu className="w-5 h-5" />
+              </button>
+              <div className="relative flex-1">
+                <input
+                  type="text"
+                  value={globalSearch}
+                  onChange={(e) => setGlobalSearch(e.target.value)}
+                  placeholder="Cari MRN, nama pasien, atau no kunjungan..."
+                  className="w-full pl-4 pr-10 py-2 rounded-full bg-slate-100/80 dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 transition"
+                />
+                <span className="w-7 h-7 rounded-full bg-white dark:bg-slate-700 shadow-xs flex items-center justify-center absolute right-1 top-1/2 -translate-y-1/2 text-slate-500">
+                  <Search className="w-3.5 h-3.5" />
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 sm:gap-3">
+              {/* Toggle Tema Light / Dark */}
+              <button
+                onClick={() => setDarkMode(prev => !prev)}
+                title={darkMode ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap'}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition text-xs font-medium"
+              >
+                {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
+                <span className="hidden sm:inline">{darkMode ? 'Terang' : 'Gelap'}</span>
+              </button>
+
+              {/* Ikon Pesan */}
+              <button
+                onClick={() => showToast('2 pesan baru dari Instalasi Farmasi & Poli Jantung.', 'info')}
+                className="relative w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 transition"
+              >
+                <Mail className="w-4 h-4" />
+                <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-blue-600 text-white text-[9px] font-bold flex items-center justify-center">
+                  2
+                </span>
+              </button>
+
+              {/* Ikon Notifikasi */}
+              <div className="relative">
+                <button
+                  onClick={() => setNotifOpen(prev => !prev)}
+                  className="relative w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 transition"
+                >
+                  <Bell className="w-4 h-4" />
+                  <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-red-500 text-white text-[9px] font-bold flex items-center justify-center">
+                    3
+                  </span>
+                </button>
+                {notifOpen && (
+                  <div className="absolute right-0 mt-2 w-72 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800 p-3 z-50 text-xs space-y-2">
+                    <div className="flex justify-between items-center px-1">
+                      <span className="font-semibold text-slate-900 dark:text-white">Notifikasi Sistem</span>
+                      <button onClick={() => setNotifOpen(false)} className="text-slate-400 hover:text-slate-600"><X className="w-3.5 h-3.5" /></button>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-blue-50/70 dark:bg-blue-900/20">
+                      <p className="font-semibold text-blue-700 dark:text-blue-300">RME Siap Difinalisasi</p>
+                      <p className="text-[11px] text-slate-500">Bambang Hermawan (VIS-2026-0892)</p>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-amber-50/70 dark:bg-amber-900/20">
+                      <p className="font-semibold text-amber-700 dark:text-amber-300">Stok Obat Mendekati Minimum</p>
+                      <p className="text-[11px] text-slate-500">Vitamin B Complex tersisa 95 tablet</p>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-900/20">
+                      <p className="font-semibold text-emerald-700 dark:text-emerald-300">SATUSEHAT Sandbox Online</p>
+                      <p className="text-[11px] text-slate-500">Sinkronisasi Encounter berjalan normal</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Profil Pengguna */}
+              <div className="hidden md:flex items-center gap-2.5 pl-2 border-l border-slate-200 dark:border-slate-800">
+                <div className="text-right">
+                  <p className="text-xs font-semibold text-slate-900 dark:text-white leading-tight">{roleInfo.userName}</p>
+                  <p className="text-[10px] text-slate-400">{roleInfo.subtitle}</p>
+                </div>
+                <div className={`w-9 h-9 rounded-full ${roleInfo.avatarColor} text-white font-bold text-xs flex items-center justify-center shadow-xs`}>
+                  {roleInfo.avatarInitials}
+                </div>
+              </div>
+
+              {/* Ikon Pengaturan */}
+              {roleInfo.allowedMenus.includes('settings') && (
+                <button
+                  onClick={() => setActiveMenu('settings')}
+                  className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 transition"
+                >
+                  <Settings className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          </header>
+
+          {/* KONTEN UTAMA */}
+          <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">
+            {renderMainContent()}
+          </main>
+        </div>
+
+        {/* ==================== MODAL PENCARIAN CEPAT (⌘K) ==================== */}
+        {quickSearchOpen && (
+          <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-start justify-center pt-20 p-4">
+            <div className="w-full max-w-lg bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+              <div className="flex items-center px-4 py-3 border-b border-slate-100 dark:border-slate-800 gap-3">
+                <Search className="w-4 h-4 text-blue-600" />
+                <input
+                  autoFocus
+                  type="text"
+                  value={quickSearchQuery}
+                  onChange={(e) => setQuickSearchQuery(e.target.value)}
+                  placeholder="Ketik nama pasien, MRN, atau nama modul..."
+                  className="flex-1 bg-transparent text-sm focus:outline-none"
+                />
+                <button onClick={() => setQuickSearchOpen(false)} className="text-slate-400 hover:text-slate-600">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="p-3 max-h-80 overflow-y-auto space-y-3 text-xs">
+                <div>
+                  <p className="px-2 mb-1 text-[10px] font-semibold uppercase text-slate-400">Pasien Terdaftar</p>
+                  {patients
+                    .filter(p => !quickSearchQuery || p.name.toLowerCase().includes(quickSearchQuery.toLowerCase()) || p.mrn.toLowerCase().includes(quickSearchQuery.toLowerCase()))
+                    .slice(0, 4)
+                    .map(p => (
+                      <button
+                        key={p.id}
+                        onClick={() => {
+                          setGlobalSearch(p.mrn);
+                          setActiveMenu('patients');
+                          setQuickSearchOpen(false);
+                        }}
+                        className="w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-blue-50 dark:hover:bg-blue-900/20 text-left"
+                      >
+                        <span className="font-semibold text-slate-800 dark:text-slate-100">{p.name}</span>
+                        <span className="font-mono text-blue-600">{p.mrn}</span>
+                      </button>
+                    ))}
+                </div>
+                <div>
+                  <p className="px-2 mb-1 text-[10px] font-semibold uppercase text-slate-400">Pintasan Modul</p>
+                  {[...mainMenuItems, ...otherMenuItems]
+                    .filter(m => roleInfo.allowedMenus.includes(m.id))
+                    .filter(m => !quickSearchQuery || m.label.toLowerCase().includes(quickSearchQuery.toLowerCase()))
+                    .slice(0, 5)
+                    .map(m => (
+                      <button
+                        key={m.id}
+                        onClick={() => {
+                          setActiveMenu(m.id);
+                          setQuickSearchOpen(false);
+                        }}
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-left text-slate-700 dark:text-slate-200"
+                      >
+                        <m.icon className="w-3.5 h-3.5 text-slate-400" />
+                        {m.label}
+                      </button>
+                    ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ==================== MODAL REGISTRASI PASIEN BARU ==================== */}
+        {patientModalOpen && (
+          <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+            <form
+              onSubmit={handleCreatePatient}
+              className="w-full max-w-lg bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4"
+            >
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-semibold text-slate-900 dark:text-white">Registrasi Pasien Baru</h2>
+                <button type="button" onClick={() => setPatientModalOpen(false)} className="text-slate-400">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Simulasi Deteksi Duplikasi (FR-005) */}
+              {duplicateWarning && (
+                <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 flex items-start gap-2.5 text-xs text-amber-800 dark:text-amber-200">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+                  <div>
+                    <p className="font-bold">Peringatan Kemungkinan Duplikasi!</p>
+                    <p>Data cocok dengan pasien <strong>{duplicateWarning.name}</strong> ({duplicateWarning.mrn}). Pastikan bukan pasien lama.</p>
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div className="sm:col-span-2">
+                  <label className="block font-medium mb-1">Nama Lengkap *</label>
+                  <input
+                    required
+                    type="text"
+                    value={newPatientForm.name}
+                    onChange={(e) => setNewPatientForm({ ...newPatientForm, name: e.target.value })}
+                    placeholder="Coba ketik 'Siti Rahmawati' untuk uji deteksi duplikasi"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium mb-1">NIK (Opsional)</label>
+                  <input
+                    type="text"
+                    value={newPatientForm.nik}
+                    onChange={(e) => setNewPatientForm({ ...newPatientForm, nik: e.target.value })}
+                    placeholder="16 digit NIK"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium mb-1">Jenis Kelamin</label>
+                  <select
+                    value={newPatientForm.gender}
+                    onChange={(e) => setNewPatientForm({ ...newPatientForm, gender: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                  >
+                    <option>Perempuan</option>
+                    <option>Laki-laki</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-medium mb-1">Tanggal Lahir</label>
+                  <input
+                    type="date"
+                    value={newPatientForm.dob}
+                    onChange={(e) => setNewPatientForm({ ...newPatientForm, dob: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium mb-1">No. Telepon</label>
+                  <input
+                    type="text"
+                    value={newPatientForm.phone}
+                    onChange={(e) => setNewPatientForm({ ...newPatientForm, phone: e.target.value })}
+                    placeholder="08xx-xxxx-xxxx"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block font-medium mb-1">Alamat Domisili</label>
+                  <input
+                    type="text"
+                    value={newPatientForm.address}
+                    onChange={(e) => setNewPatientForm({ ...newPatientForm, address: e.target.value })}
+                    placeholder="Alamat lengkap pasien"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setPatientModalOpen(false)}
+                  className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition"
+                >
+                  Simpan & Terbitkan MRN
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {/* ==================== MODAL KONFIRMASI FINALISASI RME ==================== */}
+        {finalizeModalOpen && (
+          <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+              <div className="w-11 h-11 rounded-2xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 flex items-center justify-center">
+                <ShieldCheck className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-base font-semibold text-slate-900 dark:text-white">Finalisasi Rekam Medis Elektronik?</h3>
+                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                  Setelah difinalisasi, catatan SOAP untuk <strong>{selectedVisit.patientName}</strong> ({selectedVisit.id}) akan dikunci secara permanen (immutable), dihitung hash <strong>SHA-256</strong>, dan diterbitkan <strong>Token QR Verifikasi</strong>. Koreksi selanjutnya hanya dapat dilakukan melalui Addendum.
+                </p>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  onClick={() => setFinalizeModalOpen(false)}
+                  className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold"
+                >
+                  Tinjau Lagi
+                </button>
+                <button
+                  onClick={handleFinalizeEMR}
+                  className="px-5 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition"
+                >
+                  Ya, Finalisasi & Segel SHA-256
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ==================== MODAL ADDENDUM RME ==================== */}
+        {addendumModalOpen && (
+          <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+            <form
+              onSubmit={handleAddAddendum}
+              className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4"
+            >
+              <h3 className="text-base font-semibold text-slate-900 dark:text-white">Tambah Catatan Addendum RME</h3>
+              <p className="text-xs text-slate-500">Addendum akan dicatat sebagai versi baru tanpa menghapus isi RME final sebelumnya.</p>
+              <textarea
+                required
+                rows={4}
+                value={addendumText}
+                onChange={(e) => setAddendumText(e.target.value)}
+                placeholder="Tuliskan catatan koreksi atau informasi klinis tambahan..."
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
+              />
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setAddendumModalOpen(false)} className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold">
+                  Batal
+                </button>
+                <button type="submit" className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold">
+                  Simpan Addendum
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {/* ==================== MODAL KONFIRMASI KELUAR ==================== */}
+        {logoutModalOpen && (
+          <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="w-full max-w-sm bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+              <h3 className="text-base font-semibold text-slate-900 dark:text-white">Keluar dari Sesi SIMRS?</h3>
+              <p className="text-xs text-slate-500">Sesi aktif Anda untuk tenant RS Harapan Sehat akan dicabut dan dicatat pada Audit Trail.</p>
+              <div className="flex justify-end gap-2">
+                <button onClick={() => setLogoutModalOpen(false)} className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold">
+                  Batal
+                </button>
+                <button
+                  onClick={() => {
+                    addAuditLog('LOGOUT', 'Session Revoked', 'Pengguna keluar dari aplikasi');
+                    setLogoutModalOpen(false);
+                    showToast('Sesi logout dicatat pada Audit Trail (Mode Demo tetap aktif).', 'info');
+                  }}
+                  className="px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-semibold hover:bg-red-700 transition"
+                >
+                  Ya, Keluar
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ==================== TOAST NOTIFICATION ==================== */}
+        {toast && (
+          <div className="fixed bottom-5 right-5 z-50 animate-bounce">
+            <div
+              className={`flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-xl text-xs font-semibold text-white ${
+                toast.type === 'error'
+                  ? 'bg-red-600'
+                  : toast.type === 'info'
+                  ? 'bg-slate-900 dark:bg-blue-600'
+                  : 'bg-emerald-600'
+              }`}
+            >
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{toast.message}</span>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
